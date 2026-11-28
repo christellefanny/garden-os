@@ -7,6 +7,7 @@ export type PlantReminder = {
   date: string;
   notes?: string;
   seedStartSeason?: string;
+  reminderDaysBefore?: 0 | 1 | null;
 };
 export type CalendarOptions = {
   reminders?: PlantReminder[];
@@ -14,7 +15,7 @@ export type CalendarOptions = {
   lastFrost: string;
   firstFrost: string;
   plants: Record<string, { included?: boolean; mode?: "indoor" | "outdoor" }>;
-  tasks: Record<string, { status?: "done" | "skipped"; date?: string; hidden?: boolean; title?: string; detail?: string; minutes?: number; dueDate?: string }>;
+  tasks: Record<string, { status?: "done" | "skipped"; date?: string; hidden?: boolean; title?: string; detail?: string; minutes?: number; dueDate?: string; saved?: boolean; reminderDaysBefore?: 0 | 1 | null }>;
 };
 export type GrowingTask = {
   id: string;
@@ -378,6 +379,13 @@ export function loadCalendarOptions(userId: string): CalendarOptions {
   } catch {}
   return calendarDefaults;
 }
+export function taskReminderDays(options: CalendarOptions, id: string) {
+  const override = options.tasks[id]?.reminderDaysBefore;
+  if (override !== undefined) return override;
+  const saved = options.reminders?.find((reminder) => reminder.id === id)?.reminderDaysBefore;
+  return saved === undefined ? 0 : saved;
+}
+
 export function reminderSnapshot(
   plants: VaultPlant[],
   options: CalendarOptions,
@@ -393,8 +401,13 @@ export function reminderSnapshot(
   ]);
   return [...years]
     .flatMap((y) => buildGrowingTasks(plants, y, options))
-    .filter((t) => !t.status && t.date >= today)
-    .map(({ id, date, title, plant }) => ({ id, date, title, plant }));
+    .filter((task) => !task.status)
+    .flatMap(({ id, date, title, plant }) => {
+      const daysBefore = taskReminderDays(options, id);
+      if (daysBefore === null) return [];
+      const reminderDate = shiftDay(date, -daysBefore);
+      return reminderDate >= today ? [{ id, date: reminderDate, title, plant }] : [];
+    });
 }
 
 /** Include saved task years so overdue and far-future personal tasks remain accessible. */

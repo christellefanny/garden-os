@@ -86,6 +86,9 @@ try {
     assert.equal(await overview.getByRole('button', { name: 'Add reminder' }).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Plants & planting dates' }).count(), 0);
     assert.equal(await sidebar.getByRole('button', { name: 'Calendar', exact: true }).getAttribute('aria-current'), 'page');
+    await page.getByRole('heading', { name: 'Planting guide', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'My tasks', exact: true }).waitFor();
+    await toolbar.getByRole('button', { name: 'Monthly Calendar', exact: true }).click();
     const positions = await toolbar.evaluate(el => {
       const month = el.querySelector('input').getBoundingClientRect(), add = el.querySelector('.calendar-add-reminder').getBoundingClientRect();
       return { monthRight: month.right, addLeft: add.left, topDifference: Math.abs(month.top - add.top) };
@@ -136,8 +139,9 @@ try {
     assert.equal(saved.reminders.length, 3); assert.equal(saved.reminders.filter(r => r.title === 'Check new basil leaves').length, 1);
     await page.reload(); await nextSummary.click(); await overview.getByRole('button', { name: 'Check new basil leaves', exact: true }).waitFor();
     await page.getByRole('button', { name: 'This Week', exact: true }).click();
-    await page.getByRole('dialog').waitFor(); await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('button', { name: 'Monthly Calendar', exact: true }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('heading', { name: 'My tasks', exact: true }).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await toolbar.getByRole('button', { name: 'Monthly Calendar', exact: true }).click();
     await page.getByLabel('Calendar month', { exact: true }).fill(`${Number(year) + 1}-03`);
     assert.equal(await page.getByLabel('Calendar month', { exact: true }).inputValue(), `${Number(year) + 1}-03`);
     await page.getByLabel('Calendar month', { exact: true }).fill(today.slice(0, 7));
@@ -179,6 +183,20 @@ try {
       const axe = await new AxeBuilder({ page }).include('.calendar-overview-card').include('.calendar-planning').include('.calendar-toolbar').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
       assert.deepEqual(axe.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })), [], season + ' accessibility');
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const personal = page.getByRole('region', { name: 'My tasks', exact: true });
+    await personal.getByRole('button', { name: '+ Add task', exact: true }).click();
+    const taskForm = page.getByRole('dialog', { name: 'Add a task', exact: true });
+    await taskForm.getByLabel('Task', { exact: true }).fill('Clean drip filter');
+    await taskForm.getByLabel('Due date', { exact: true }).fill(upcoming);
+    await taskForm.getByLabel('Phone reminder', { exact: true }).selectOption('1');
+    await taskForm.getByRole('button', { name: 'Save task', exact: true }).click();
+    await personal.getByRole('button', { name: 'Clean drip filter', exact: true }).waitFor();
+    const storedTask = await page.evaluate(user => JSON.parse(localStorage.getItem(`garden-os-calendar-${user}`)).reminders.find(task => task.title === 'Clean drip filter'), user);
+    assert.equal(storedTask.reminderDaysBefore, 1);
+    await page.reload();
+    await personal.getByRole('checkbox', { name: 'Complete Clean drip filter', exact: true }).check();
+    assert.equal(await personal.getByRole('checkbox', { name: 'Complete Clean drip filter', exact: true }).isChecked(), true);
     assert.deepEqual(errors, []);
     console.log(`PASS ${guest ? 'guest' : 'account'}: merged overview, right-aligned reminder, saved planning controls, reminder create/reopen/reload, task completion/undo, month switching, navigation history, five widths, four seasonal accessibility checks.`);
     await context.close();
