@@ -43,14 +43,15 @@ test('calendar weekly email panel is absent for guests and remains available for
   assert.equal(panels[0].props.guest, false);
 });
 
-test('Calendar and Today & this week share one panel with the reminder action only in the month toolbar', () => {
+test('Calendar and Today & this week share one panel with one reminder action in the toolbar', () => {
   const app = harness(), tree = app.render(), overview = byClass(tree, 'calendar-overview-card'), toolbar = byClass(tree, 'calendar-toolbar');
   assert.equal(all(overview, n => n.type === 'InteriorHeader')[0].props.title, 'Calendar');
   assert.equal(all(overview, n => n.props?.id === 'calendar-focus-title').length, 1);
   assert.equal(all(overview, n => n.type === 'button').length, 0);
   assert.ok(button(toolbar, 'Add reminder'));
   assert.equal(all(tree, n => n.type === 'button' && text(n).includes('Plants & planting dates')).length, 0);
-  assert.ok(input(toolbar, 'Calendar month'));
+  assert.equal(button(toolbar, 'This Week').props['aria-pressed'], true);
+  assert.equal(input(toolbar, 'Calendar month'), undefined);
 });
 
 test('one expandable planning overview retains frost editing, inclusion, and indoor/outdoor choices without changing reminders, tasks, or vault', () => {
@@ -82,14 +83,17 @@ test('moved Add reminder opens and closes the existing plant-reminder dialog and
   assert.equal(all(app.render(), n => n.type === 'Dialog' && n.props.title === 'Add reminder').length, 1);
 });
 
-test('month/year switching and interrupted week view preserve the existing selected month', () => {
-  const app = harness(); input(app.render(), 'Calendar month').props.onChange({ target: { value: '2028-03' } });
+test('switching between month and inline week views preserves the existing selected month', () => {
+  const app = harness(); button(app.render(), 'Monthly Calendar').props.onClick();
+  input(app.render(), 'Calendar month').props.onChange({ target: { value: '2028-03' } });
   let tree = app.render(); assert.equal(input(tree, 'Calendar month').props.value, '2028-03');
   assert.equal(all(tree, n => n.type === 'BotanicalCalendar')[0].props.month, '2028-03');
   assert.equal(input(tree, 'Spring frost planning date').props.value, '2028-05-15');
   button(tree, 'This Week').props.onClick(); tree = app.render();
-  const dialog = all(tree, n => n.type === 'Dialog' && n.props.title === 'This week’s tasks')[0]; assert.ok(dialog);
-  dialog.props.onClose(); tree = app.render();
+  assert.equal(all(tree, n => n.type === 'Dialog').length, 0);
+  assert.ok(all(tree, n => n.props?.id === 'calendar-guide-title')[0]);
+  assert.ok(all(tree, n => n.props?.id === 'calendar-personal-title')[0]);
+  button(tree, 'Monthly Calendar').props.onClick(); tree = app.render();
   assert.equal(input(tree, 'Calendar month').props.value, '2028-03');
   assert.equal(button(tree, 'Monthly Calendar').props['aria-pressed'], true);
 });

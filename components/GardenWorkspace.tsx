@@ -1018,7 +1018,7 @@ export default function GardenWorkspace({
         </div>
       </div>
       {picturesGarden && <Dialog title={`${picturesGarden.name} · ${picturesGarden.year} pictures`} onClose={() => setPicturesGardenId(null)}><GardenPictures key={`${userId}:${picturesGarden.id}`} userId={userId} gardenId={picturesGarden.id} gardenName={picturesGarden.name} embedded /></Dialog>}
-      {page !== "Beginner’s Guide" && <AddTaskButton userId={userId} floating />}
+      {page !== "Beginner’s Guide" && !calendarOpen && <AddTaskButton userId={userId} floating />}
     </main>
     </>
   );

@@ -152,3 +152,19 @@ test('calendar seed start and vault suggestion follow the same explicit packet w
  const task=buildGrowingTasks([plant],2027).find(t=>t.title==='Review seed-starting window');
  assert.equal(task.date,'2027-03-27');
 });
+
+test("personal task notification dates respect opt-out and follow rescheduling", () => {
+  const options = {
+    lastFrost: "05-15", firstFrost: "10-15", plants: {},
+    reminders: [
+      { id: "custom|early", plantId: "", title: "Prep", date: "2026-12-02", reminderDaysBefore: 1 },
+      { id: "custom|quiet", plantId: "", title: "Water", date: "2026-12-02", reminderDaysBefore: null },
+      { id: "custom|legacy", plantId: "", title: "Order seeds", date: "2026-12-02" },
+    ],
+    tasks: { "custom|early": { date: "2026-12-04" } },
+  };
+  assert.deepEqual(reminderSnapshot([], options, "2026-12-01").map(({ id, date }) => [id, date]), [
+    ["custom|legacy", "2026-12-02"],
+    ["custom|early", "2026-12-03"],
+  ]);
+});
