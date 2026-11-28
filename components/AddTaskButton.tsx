@@ -27,7 +27,7 @@ export default function AddTaskButton({userId,onSaved,floating=false,announceSav
       <p>{userId==="guest"?"Saved in this browser for your next visit. No account or plant needed.":"Save anything you want to remember. Tasks use your existing account synchronization."}</p>
       <label>Task<input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Order seeds, clean tools, plan next spring…" className="seasonal-input"/></label>
       <label>Due date<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="seasonal-input"/></label>
-      <label>Phone reminder<select className="seasonal-input min-h-11 rounded-lg border p-3" value={reminder ?? "none"} onChange={e => setReminder(e.target.value === "none" ? null : e.target.value === "1" ? 1 : 0)}>
+      <label>Phone reminder<select aria-label="Phone reminder" className="seasonal-input min-h-11 rounded-lg border p-3" value={reminder ?? "none"} onChange={e => setReminder(e.target.value === "none" ? null : e.target.value === "1" ? 1 : 0)}>
         <option value="none">No reminder</option><option value="0">On the due date</option><option value="1">One day before</option>
       </select></label>
       {reminder !== null && <p>{userId === "guest" ? "This date will appear on your calendar. Phone notifications require an account." : "Enable phone notifications in Calendar → Add reminder for delivery."}</p>}

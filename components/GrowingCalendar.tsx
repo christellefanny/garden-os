@@ -599,7 +599,7 @@ export default function GrowingCalendar({
         }}>
           <label className="grid gap-2 text-sm">Reschedule<input name="date" type="date" required defaultValue={detailTask.date} className="seasonal-input rounded-lg border p-3" /></label>
           {(detailTask.id.startsWith("custom|") || options.tasks[detailTask.id]?.saved) && <label className="grid gap-2 text-sm">Phone reminder
-            <select name="reminder" defaultValue={taskReminderDays(options, detailTask.id) ?? "none"} className="seasonal-input rounded-lg border p-3">
+            <select name="reminder" aria-label="Phone reminder" defaultValue={taskReminderDays(options, detailTask.id) ?? "none"} className="seasonal-input rounded-lg border p-3">
               <option value="none">No reminder</option><option value="0">On the scheduled date</option><option value="1">One day before</option>
             </select>
           </label>}
