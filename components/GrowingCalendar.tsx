@@ -314,7 +314,7 @@ export default function GrowingCalendar({
         />
       </>}
 
-      {view === "season" && <SeasonAtAGlance garden={garden} gardens={gardens} spaces={spaces} options={options} currentYear={currentYear} onAddPlant={onAddPlant} />}
+      {view === "season" && <SeasonAtAGlance userId={userId} garden={garden} gardens={gardens} spaces={spaces} options={options} currentYear={currentYear} onAddPlant={onAddPlant} />}
 
       {view === "week" && <div className="mt-4 grid gap-4">
         <section className="seasonal-card rounded-2xl border p-4 sm:p-6" aria-labelledby="calendar-guide-title">

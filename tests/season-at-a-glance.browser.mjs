@@ -19,6 +19,13 @@ await (async () => {
     await context.addInitScript(data => {
       localStorage.setItem('garden-os-guest-active', 'true');
       localStorage.setItem('garden-os-guest-warning-seen', 'true');
+      const climateKey = 'garden-atelier-beginner-climate-v1:' + JSON.stringify(['guest', 'patio', 'plainfield, il']);
+      const climate = {
+        version: 1, zip: '60544', place: 'Plainfield, IL', zone: '5b', timezone: 'America/Chicago',
+        lastSpringFrost: '05-21', firstFallFrost: '10-07', meanHigh: Array(12).fill(60), meanLow: Array(12).fill(45),
+        years: 15, startYear: 2011, endYear: 2025, frostYears: 15, forecast: [], resolvedAt: '2026-12-01T00:00:00Z',
+      };
+      localStorage.setItem(climateKey, JSON.stringify({ location: 'Plainfield, IL', climate }));
       if (!localStorage.getItem('garden-os-guest-data')) localStorage.setItem('garden-os-guest-data', JSON.stringify(data));
     }, data);
     const page = await context.newPage();
@@ -37,11 +44,17 @@ await (async () => {
     assert.ok((await chart.innerText()).includes('Recorded planting: Jun 1'));
     assert.ok((await chart.innerText()).includes('First harvest estimate: Aug 5–Aug 25'));
     assert.ok((await chart.innerText()).includes('Nov 23, 2026'));
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    for (const width of [320, 390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 920 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow at ${width}px`);
+    }
+    await page.setViewportSize({ width: 390, height: 920 });
     if (process.env.SEASON_SCREENSHOT) await chart.screenshot({ path: process.env.SEASON_SCREENSHOT });
     await chart.getByRole('combobox', { name: 'Garden' }).selectOption('patio');
     await chart.getByRole('heading', { name: 'Cucumber', exact: true }).waitFor();
     assert.equal(await chart.getByRole('heading', { name: 'Tomato', exact: true }).count(), 0);
+    assert.ok((await chart.innerText()).includes('Uses this garden’s saved local growing window.'));
+    assert.ok((await chart.innerText()).includes('Suggested direct sowing: May 31'));
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('garden-os-guest-data'))), data);
     await page.getByRole('button', { name: 'Monthly Calendar', exact: true }).click();
     await page.getByLabel('Calendar month').waitFor();
