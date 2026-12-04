@@ -63,9 +63,6 @@ export default function GrowingCalendar({
   const [editDetail, setEditDetail] = useState("");
   const [editDate, setEditDate] = useState("");
   const [selectedPlantId, setSelectedPlantId] = useState(plants[0]?.id ?? "");
-  const [controlsTarget, setControlsTarget] = useState<HTMLDivElement | null>(
-    null,
-  );
   const headingRef = useRef<HTMLElement>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string | null>(() =>
@@ -342,6 +339,7 @@ export default function GrowingCalendar({
         </section>
       </div>}
       {userId !== "guest" && <WeeklyEmail guest={false} gardens={gardens} gardenId={garden?.id || ""} />}
+      {userId !== "guest" && <PhoneReminders userId={userId} tasks={reminderTasks} />}
 
       {!plants.length && <section className="seasonal-card my-6 rounded-2xl border p-5 sm:p-7" aria-labelledby="calendar-start-title">
         <p className="modern-eyebrow">Start with one small thing</p>
@@ -478,14 +476,6 @@ export default function GrowingCalendar({
         </div>
       </details>
 
-      {userId !== "guest" && (
-        <PhoneReminders
-          userId={userId}
-          tasks={reminderTasks}
-          showControls={addingReminder && !!controlsTarget}
-          controlsTarget={controlsTarget}
-        />
-      )}
       {userId === "guest" && addingReminder && (
         <p className="interior-notice">
           Your calendar reminders are saved on this device. Background phone
@@ -529,7 +519,6 @@ export default function GrowingCalendar({
               <p className="seasonal-muted mt-4 text-sm">For a task that is not tied to a plant, close this window and choose Add task.</p>
             </div>
           )}
-          <div ref={setControlsTarget} />
         </Dialog>
       )}
       {editingTaskId && <Dialog title="Edit calendar task" onClose={() => setEditingTaskId(null)}>
