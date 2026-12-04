@@ -21,7 +21,8 @@ import Dialog from "@/components/ui/Dialog";
 import PlantReminders from "@/components/PlantReminders";
 import WeeklyBriefing from "@/components/WeeklyBriefing";
 import WeeklyEmail from "@/components/WeeklyEmail";
-import type { Garden } from "@/lib/garden";
+import type { Garden, Space } from "@/lib/garden";
+import SeasonAtAGlance from "@/components/SeasonAtAGlance";
 import BotanicalCalendar from "@/components/BotanicalCalendar";
 
 import PhoneReminders from "@/components/PhoneReminders";
@@ -37,12 +38,14 @@ export default function GrowingCalendar({
   location,
   garden,
   gardens,
+  spaces,
   onAddPlant,
 }: {
   userId: string;
   location?: string;
   garden?: Garden;
   gardens: Garden[];
+  spaces: Space[];
   onAddPlant: () => void;
 }) {
   const [plants] = useState<VaultPlant[]>(() => {
@@ -84,7 +87,7 @@ export default function GrowingCalendar({
   const currentYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(currentYear),
     [month, setMonth] = useState(today.slice(0, 7)),
-    [view, setView] = useState<"week" | "month">("week"),
+    [view, setView] = useState<"week" | "month" | "season">("week"),
     [message, setMessage] = useState("");
   const tasks = useMemo(
     () => buildGrowingTasks(plants, year, options),
@@ -247,6 +250,18 @@ export default function GrowingCalendar({
           >
             Monthly Calendar
           </button>
+          <button
+            type="button"
+            aria-pressed={view === "season"}
+            onClick={() => {
+              setDayOpen(false);
+              setSelectedTaskIds([]);
+              setView("season");
+            }}
+            className={`rounded-xl border px-4 py-3 font-bold ${view === "season" ? "seasonal-button text-white" : "seasonal-outline"}`}
+          >
+            Season at a glance
+          </button>
           {view === "month" && (
             <label className="text-sm font-bold">
               Month
@@ -299,6 +314,8 @@ export default function GrowingCalendar({
         />
       </>}
 
+      {view === "season" && <SeasonAtAGlance garden={garden} gardens={gardens} spaces={spaces} options={options} currentYear={currentYear} onAddPlant={onAddPlant} />}
+
       {view === "week" && <div className="mt-4 grid gap-4">
         <section className="seasonal-card rounded-2xl border p-4 sm:p-6" aria-labelledby="calendar-guide-title">
           <h2 id="calendar-guide-title" className="font-serif text-2xl">Planting guide</h2>
@@ -343,7 +360,7 @@ export default function GrowingCalendar({
       </div>}
       {userId !== "guest" && <WeeklyEmail guest={false} gardens={gardens} gardenId={garden?.id || ""} />}
 
-      {!plants.length && <section className="seasonal-card my-6 rounded-2xl border p-5 sm:p-7" aria-labelledby="calendar-start-title">
+      {view !== "season" && !plants.length && <section className="seasonal-card my-6 rounded-2xl border p-5 sm:p-7" aria-labelledby="calendar-start-title">
         <p className="modern-eyebrow">Start with one small thing</p>
         <h2 id="calendar-start-title" className="font-serif text-3xl">Make this calendar yours</h2>
         <p className="seasonal-muted mt-3 max-w-2xl text-sm leading-7">Save a task like checking a seed packet or watering a pot. No plant is needed. For plant-specific suggestions, add your first plant to a growing space.</p>
