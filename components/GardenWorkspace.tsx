@@ -686,7 +686,6 @@ export default function GardenWorkspace({
               onAddPlant={addFirstPlant}
               garden={garden}
               gardens={gardens}
-              spaces={spaces}
               location={garden?.location || undefined}
               userId={userId}
             />
