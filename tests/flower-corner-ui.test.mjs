@@ -31,6 +31,7 @@ async function loadUI({section='Library',techniques=false,filters=null,filtersOp
  const ts=await import('typescript');
  const profiles=await import('../lib/flower-corner-library.ts');
  const editorial=await import('../lib/flower-corner-editorial.ts');
+ const timing=await import('../lib/harvest-bloom.ts');
  const classification=await import('../lib/flower-corner-classification.ts');
  const navigation=await import('../lib/flower-corner-navigation.ts');
  const require=createRequire(import.meta.url),exports={};
@@ -44,6 +45,7 @@ async function loadUI({section='Library',techniques=false,filters=null,filtersOp
   if(id==='next/image')return function MockImage({src,alt}){return React.createElement('img',{src,alt});};
   if(id==='@/lib/flower-corner-library')return profiles;
   if(id==='@/lib/flower-corner-editorial')return editorial;
+  if(id==='@/lib/harvest-bloom')return timing;
   if(id==='@/lib/flower-corner-classification')return classification;
   if(id==='@/lib/flower-corner-navigation')return navigation;
   if(id==='@/components/seasonal/SeasonProvider')return {useSeason:()=>({season:'spring'})};
@@ -61,6 +63,7 @@ test('public Flower Corner renders every profile without personal controls',asyn
  assert.ok(profiles.flowerCornerProfiles.some(p=>p.kind==='foliage'));
  assert.doesNotMatch(html,/>Flower Care<|additional cutting-flower inspiration entries/);
  for(const p of profiles.flowerCornerProfiles)assert.ok(html.includes(p.name.replaceAll('&','&amp;').replaceAll("'",'&#x27;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')),p.name);
+ assert.match(html,/href="\/harvest-bloom"/);assert.match(html,/First bloom: 8–12 weeks/);
  assert.match(html,/Flower Corner sections/);assert.match(html,/Outdoor guidance for U.S. home gardens/);
  assert.doesNotMatch(html,/Your bouquet ideas|Add pictures|My flowers|Continue as guest|Sign in|No account needed/);
 });
