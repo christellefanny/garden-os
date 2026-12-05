@@ -7,6 +7,7 @@ import Dialog from "@/components/ui/Dialog";
 import FlowerCornerPortrait from "@/components/FlowerCornerPortrait";
 import IllustratedCareTechniques from "@/components/IllustratedCareTechniques";
 import { flowerCornerProfiles, type FlowerCornerProfile } from "@/lib/flower-corner-library";
+import { timingForFlower } from "@/lib/harvest-bloom";
 import { getPlantLifecycles } from "@/lib/flower-corner-classification";
 import { defaultFlowerCornerFilters, flowerCornerLibraryUrl, readFlowerCornerFilters, type FlowerCornerFilters } from "@/lib/flower-corner-navigation";
 import { cornerCareGuides } from "@/lib/flower-corner-editorial";
@@ -100,12 +101,12 @@ export default function FlowerCorner() {
           <p className="seasonal-muted text-sm">Filters work together. Annuals also include plants commonly grown for one season, even when botanically perennial.</p>
         </div>
       </section>
-      <div className="corner-library-intro"><p className="corner-intro">Flowers and ornamental foliage, together. Explore planting, everyday care, bouquet use and seed saving for each plant.</p><button type="button" className="corner-care-link" aria-haspopup="dialog" onClick={() => setTechniques(true)}>Care techniques: pinching, deadheading &amp; cutting back <span aria-hidden="true">↗</span></button></div>
+      <div className="corner-library-intro"><p className="corner-intro">Flowers and ornamental foliage, together. Explore planting, everyday care, bouquet use and seed saving for each plant.</p><Link className="corner-care-link" href="/harvest-bloom">Harvest &amp; bloom guide →</Link><button type="button" className="corner-care-link" aria-haspopup="dialog" onClick={() => setTechniques(true)}>Care techniques: pinching, deadheading &amp; cutting back <span aria-hidden="true">↗</span></button></div>
       <p role="status" aria-live="polite" aria-atomic="true" className="seasonal-muted">{profiles.length} {profiles.length === 1 ? "plant" : "plants"}{activeFilters > 0 ? (profiles.length === 1 ? " matches your filters" : " match your filters") : " to explore"}</p>
-      <div className="corner-library-grid">{profiles.map(profile => <article className="corner-library-card" key={profile.id}>
+      <div className="corner-library-grid">{profiles.map(profile => { const timing = timingForFlower(profile.id); return <article className="corner-library-card" key={profile.id}>
         <Link href={guideUrl(profile.id)} target="_blank" rel="noopener noreferrer" className="corner-picture-link" aria-label={`Explore ${profile.name} (opens in a new tab)`}><FlowerCornerPortrait profile={profile} /></Link>
-        <div className="corner-card-copy"><h3><Link href={guideUrl(profile.id)} target="_blank" rel="noopener noreferrer" aria-label={`${profile.name} (opens in a new tab)`}>{profile.name}<span aria-hidden="true" className="ml-1 text-base">↗</span></Link></h3><p><em>{profile.botanical}</em></p><p>{profile.summary}</p></div>
-      </article>)}</div>
+        <div className="corner-card-copy"><h3><Link href={guideUrl(profile.id)} target="_blank" rel="noopener noreferrer" aria-label={`${profile.name} (opens in a new tab)`}>{profile.name}<span aria-hidden="true" className="ml-1 text-base">↗</span></Link></h3><p><em>{profile.botanical}</em></p><p>{profile.summary}</p>{timing && timing.duration !== "Varies by variety" && <p className="seasonal-muted text-sm"><strong>{timing.event}: {timing.duration}</strong><br/>{timing.start}</p>}</div>
+      </article>; })}</div>
       {!profiles.length && <div className="interior-empty"><p>No plants match all your filters. Try another name or broaden the plant kind, life cycle or sunlight.</p><button type="button" className="seasonal-outline mt-3" onClick={() => updateFilters(defaultFlowerCornerFilters)}>Clear all filters</button></div>}
     </>}
     {section === "When & How to Plant" && <><p className="corner-intro">Start with the season, then open a plant’s Library guide for indoor sowing, direct sowing, transplanting and germination details. A seed-to-bloom range is not a guarantee.</p><button type="button" className="seasonal-outline" onClick={() => openSection("Library")}>Find a plant’s growing timeline →</button><CornerPlanting season={season} /></>}

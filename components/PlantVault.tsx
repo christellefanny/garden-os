@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { timingForSavedPlant } from "@/lib/harvest-bloom";
 import { useMemo, useState, type FormEvent } from "react";
 import { CompanionPlanting } from "@/components/CompanionPlanting";
 import InteriorHeader from "@/components/InteriorHeader";
@@ -327,6 +329,7 @@ export default function PlantVault({
         )}
       </div>
       </div>
+        <Link href="/harvest-bloom" className="seasonal-outline">Harvest &amp; bloom guide</Link>
       </InteriorHeader>
       <div className="collection-tabs" role="group" aria-label="Plant Vault sections">
         {[
@@ -392,7 +395,9 @@ export default function PlantVault({
             </p>
           </div>
         )}
-        {shown.map((p) => (
+        {shown.map((p) => {
+          const timing = timingForSavedPlant(p);
+          return (
           <article
             key={p.id}
             className="vault-plant-card"
@@ -414,6 +419,10 @@ export default function PlantVault({
                 )}
               </div>
             </div>
+            <dl className="seasonal-muted mt-3 grid gap-1 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2"><dt>{timing.event}</dt><dd className="seasonal-heading font-bold">{timing.duration}</dd></div>
+              <div><dt className="sr-only">When to start counting</dt><dd className="text-xs">{timing.start}</dd></div>
+            </dl>
             <div className="mt-4 flex flex-wrap gap-2">
               {p.statuses.slice(0,2).map((s) => (
                 <span
@@ -439,7 +448,8 @@ export default function PlantVault({
               className="absolute inset-0 cursor-pointer rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)]"
             />
           </article>
-        ))}
+          );
+        })}
       </div>
       {viewedPlant && (
         <Dialog
