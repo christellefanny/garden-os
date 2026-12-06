@@ -29,7 +29,7 @@ export default function AddTaskButton({userId,onSaved,announceSaved=false,second
       <label>Due date<input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="seasonal-input"/></label>
       <label className="personal-task-remind"><input type="checkbox" checked={reminder !== null} onChange={e => setReminder(e.target.checked ? 0 : null)}/> Remind me</label>
       {reminder !== null && <>
-        <label>Reminder timing<select className="seasonal-input min-h-11 rounded-lg border p-3" value={reminder} onChange={e => setReminder(e.target.value === "1" ? 1 : 0)}>
+        <label>Reminder timing<select aria-label="Reminder timing" className="seasonal-input min-h-11 rounded-lg border p-3" value={reminder} onChange={e => setReminder(e.target.value === "1" ? 1 : 0)}>
           <option value="0">On the due date</option><option value="1">One day before</option>
         </select></label>
         <p>{userId === "guest" ? "The reminder is saved in this browser. Sign in to enable phone notifications." : "For alerts, enable Phone reminders on this device under Calendar → Add task."}</p>
