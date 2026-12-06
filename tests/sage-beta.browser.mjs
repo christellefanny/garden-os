@@ -21,6 +21,7 @@ try{
       }
       return target.pathname.startsWith('/api/') ? route.abort() : route.continue();
     });
+    await page.addInitScript(() => localStorage.setItem('garden-os-season', 'spring'));
     await page.goto(host+'/harvest-bloom');
     await page.getByRole('heading',{name:'Harvest & bloom'}).waitFor();
     const contact=page.getByRole('link',{name:'Contact Us',exact:true});

@@ -2,16 +2,20 @@
 
 import { useId, useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { useSeason } from "@/components/seasonal/SeasonProvider";
+import type { Season } from "@/lib/seasons";
 import { SAGE_CONTEXT_TURNS, SAGE_MAX_QUESTION, type SageMessage } from "@/lib/sage-input";
 import styles from "./AskSage.module.css";
 
-const suggestions = [
-  "What can I plant in March?",
-  "What grows well with tomatoes?",
-  "Why are my plant’s leaves yellow?",
-];
+const suggestions: Record<Season, string[]> = {
+  spring: ["What can I plant in March?", "When should I harden off my seedlings?", "How do I prepare a new raised bed?"],
+  summer: ["How do I water containers in hot weather?", "How can I tell when tomatoes are ripe?", "Why are my plant’s leaves yellow?"],
+  fall: ["When should I plant garlic?", "Which seeds can I save for next year?", "How should I prepare my beds for winter?"],
+  winter: ["What can I grow indoors this winter?", "How should I store leftover seeds?", "How can I plan my spring garden?"],
+};
 
 export default function AskSage() {
+  const { season } = useSeason();
   const label = useId(), zoneId = useId(), questionId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -83,7 +87,7 @@ export default function AskSage() {
           {waiting && <p className={styles.intro}>Sage is thinking…</p>}
         </div>
         {!history.length && <div className={styles.suggestions} aria-label="Suggested questions">
-          {suggestions.map(s=><button type="button" key={s} onClick={()=>{setDraft(s);question.current?.focus();}} disabled={waiting}>{s}</button>)}
+          {suggestions[season].map(s=><button type="button" key={s} onClick={()=>{setDraft(s);question.current?.focus();}} disabled={waiting}>{s}</button>)}
         </div>}
         <form className={styles.form} onSubmit={submit}>
           <div className={styles.zone}><label htmlFor={zoneId}>USDA zone <span>(optional)</span></label><input id={zoneId} value={zone} maxLength={3} placeholder="5b" disabled={waiting} onChange={e=>setZone(e.target.value)} /></div>
