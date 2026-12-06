@@ -54,7 +54,7 @@ try {
  await page.getByRole('button',{name:'Collection tools',exact:true}).click();await page.getByRole('button',{name:'Export Plant Vault',exact:true}).waitFor();await page.keyboard.press('Escape');
  await nav.getByRole('button',{name:'Calendar',exact:true}).click();
  await page.getByRole('button',{name:'Planning settings',exact:true}).click();await page.getByRole('dialog').waitFor();await page.getByRole('dialog').getByRole('button',{name:'Close dialog',exact:true}).click();
- await page.getByRole('button',{name:'Add reminder',exact:true}).click();await page.getByRole('dialog').waitFor();await page.getByRole('dialog').getByRole('button',{name:'Close dialog',exact:true}).click();
+ await page.getByRole('button',{name:'+ Add task',exact:true}).click();await page.getByRole('dialog').waitFor();await page.getByRole('dialog').getByRole('button',{name:'Close dialog',exact:true}).click();
  await page.getByRole('button',{name:'Monthly Calendar',exact:true}).click();await page.getByRole('button',{name:/gardening steps/}).first().click();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'mobile month overflow');
  await navigateGarden(page, 'Tasks');

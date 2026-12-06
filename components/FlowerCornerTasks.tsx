@@ -24,11 +24,11 @@ export default function FlowerCornerTasks() {
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
   if (!userId) return <>
-    <button type="button" className="seasonal-button add-task-button floating-add-task" disabled>+ Add task</button>
-    <p role="status" className="floating-task-status">{error ? 'Could not check task storage. Refresh to try again; your saved tasks are unchanged.' : 'Checking task storage…'}</p>
+    <button type="button" className="seasonal-button add-task-button" disabled>+ Add task</button>
+    <p role="status" className="inline-task-status">{error ? 'Could not check task storage. Refresh to try again; your saved tasks are unchanged.' : 'Checking task storage…'}</p>
   </>;
   return <CloudDataBoundary key={userId} userId={userId}>
-    <AddTaskButton userId={userId} floating onSaved={() => {
+    <AddTaskButton userId={userId} announceSaved onSaved={() => {
       // Open the same guest workspace on return, without creating or replacing gardens.
       if (userId === 'guest') {
         try { localStorage.setItem('garden-os-guest-active', 'true'); } catch { /* Task itself already saved. */ }

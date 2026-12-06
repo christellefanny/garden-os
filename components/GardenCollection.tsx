@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import type { Garden } from "@/lib/garden";
 
 type GardenOverview = { garden: Garden; spaces: number; plants: number };
@@ -7,7 +8,7 @@ function artwork(name: string) {
   return /flower|cut|bloom/i.test(name) ? "flower" : /herb/i.test(name) ? "herb" : /front|yard|landscape/i.test(name) ? "front" : "vegetable";
 }
 
-export default function GardenCollection({ gardens, detail, disabled, onOpen, onNew, onBlooms, onInspiration }: {
+export default function GardenCollection({ gardens, detail, disabled, onOpen, onNew, onBlooms, onInspiration, taskAction }: {
   gardens: GardenOverview[];
   detail: boolean;
   disabled: boolean;
@@ -15,6 +16,7 @@ export default function GardenCollection({ gardens, detail, disabled, onOpen, on
   onNew: () => void;
   onBlooms: () => void;
   onInspiration: () => void;
+  taskAction?: ReactNode;
 }) {
   const current = detail ? gardens[0]?.garden : undefined;
   const spaces = gardens.reduce((sum, item) => sum + item.spaces, 0);
@@ -25,7 +27,10 @@ export default function GardenCollection({ gardens, detail, disabled, onOpen, on
         <p className="modern-eyebrow">{current ? "Your garden journal" : "Your own patch of possibility"}</p>
         <h1>{current?.name ?? "My Gardens"}</h1>
         <p>{current ? [String(current.year), current.location, current.hardiness_zone ? `Zone ${current.hardiness_zone}` : null].filter(Boolean).join(" · ") : "Every garden begins with a little possibility. Make room for yours."}</p>
-        {!detail && <button type="button" disabled={disabled} onClick={onNew} className="seasonal-button garden-create-button">+ New Garden</button>}
+        {(!detail || taskAction) && <div className="garden-collection-actions">
+          {!detail && <button type="button" disabled={disabled} onClick={onNew} className="seasonal-button garden-create-button">+ New Garden</button>}
+          {taskAction}
+        </div>}
         <dl className="garden-collection-summary" aria-label={detail ? "Garden summary" : "Garden collection summary"}>
           {!detail && <div><dt>Gardens</dt><dd>{gardens.length}</dd></div>}
           <div><dt>Growing spaces</dt><dd>{spaces}</dd></div>

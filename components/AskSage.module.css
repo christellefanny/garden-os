@@ -7,12 +7,6 @@
   background: var(--atelier-deep); color: var(--surface); font-size: .87rem; font-weight: 700;
   box-shadow: 0 5px 20px #22382d32;
 }
-:global(body:has(.floating-add-task)) .launcher {
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-}
-:global(body:has(.floating-task-status:not(:empty))) .launcher {
-  bottom: calc(168px + env(safe-area-inset-bottom, 0px));
-}
 .dialog {
   position: fixed; inset: auto max(24px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) auto;
   box-sizing: border-box; margin: 0; padding: 0; width: min(25rem, calc(100vw - 48px));

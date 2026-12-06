@@ -20,9 +20,10 @@ function mount({id=null,session=null,error=null}={}) {
  const tree=exports.default();
  return {tree,effects,updates,writes,notify:(...args)=>subscriptionCallback(...args),unsubscribed:()=>unsubscribed};
 }
-test('public route layout has one persistent task control across every guide, workspace remains single',()=>{
+test('public reading routes retain an inline task control and the workspace no longer floats one',()=>{
  assert.match(read('app/flower-corner/layout.tsx'),/<FlowerCornerTasks \/>/);
- assert.match(read('components/GardenWorkspace.tsx'),/<AddTaskButton userId=\{userId\} floating/);
+ assert.doesNotMatch(read('components/GardenWorkspace.tsx'),/<AddTaskButton[^>]*floating/);
+ assert.match(read('app/flower-corner/layout.tsx'),/flower-corner-task-actions/);
  assert.doesNotMatch(read('components/FlowerCorner.tsx'),/FlowerCornerTasks|AddTaskButton/);
 });
 test('public task control waits for auth, uses signed-in identity and cleans up listener',async()=>{
@@ -37,7 +38,7 @@ test('auth changes supersede a stale initial result; auth errors do not silently
 });
 test('guest save reuses existing calendar form and only then activates guest return',()=>{
  const m=mount({id:'guest'});assert.equal(m.tree.type,'@/components/CloudDataBoundary');assert.equal(m.tree.props.userId,'guest');
- const button=m.tree.props.children;assert.equal(button.type,'@/components/AddTaskButton');assert.equal(button.props.floating,true);
+ const button=m.tree.props.children;assert.equal(button.type,'@/components/AddTaskButton');assert.equal(button.props.announceSaved,true);
  assert.equal(m.writes.length,0);button.props.onSaved();assert.deepEqual(m.writes,[['garden-os-guest-active','true']]);
  const signed=mount({id:'account-123'});signed.tree.props.children.props.onSaved();assert.equal(signed.writes.length,0);
 });

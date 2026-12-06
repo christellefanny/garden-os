@@ -34,6 +34,7 @@ function all(node, predicate) {
 const byClass = (tree, name) => all(tree, n => n.props?.className?.split(' ').includes(name))[0];
 const text = node => typeof node === 'string' || typeof node === 'number' ? String(node) : React.Children.toArray(node?.props?.children).map(text).join('');
 const button = (tree, label) => all(tree, n => n.type === 'button' && text(n) === label)[0];
+const extra = tree => all(tree, n => n.type === 'AddTaskButton')[0].props.extraOptions(() => {});
 const input = (tree, label) => all(tree, n => n.props?.['aria-label'] === label)[0];
 
 test('calendar weekly email panel is absent for guests and remains available for accounts', () => {
@@ -43,12 +44,13 @@ test('calendar weekly email panel is absent for guests and remains available for
   assert.equal(panels[0].props.guest, false);
 });
 
-test('Calendar and Today & this week share one panel with one reminder action in the toolbar', () => {
+test('Calendar and Today & this week share one panel with one task action in the toolbar', () => {
   const app = harness(), tree = app.render(), overview = byClass(tree, 'calendar-overview-card'), toolbar = byClass(tree, 'calendar-toolbar');
   assert.equal(all(overview, n => n.type === 'InteriorHeader')[0].props.title, 'Calendar');
   assert.equal(all(overview, n => n.props?.id === 'calendar-focus-title').length, 1);
   assert.equal(all(overview, n => n.type === 'button').length, 0);
-  assert.ok(button(toolbar, 'Add reminder'));
+  assert.equal(all(toolbar, n => n.type === 'AddTaskButton').length, 1);
+  assert.equal(button(toolbar, 'Add reminder'), undefined);
   assert.equal(all(tree, n => n.type === 'button' && text(n).includes('Plants & planting dates')).length, 0);
   assert.equal(button(toolbar, 'This Week').props['aria-pressed'], true);
   assert.equal(input(toolbar, 'Calendar month'), undefined);
@@ -69,18 +71,15 @@ test('one expandable planning overview retains frost editing, inclusion, and ind
   assert.equal(input(tree, 'Growing setting for Basil Genovese').props.value, 'indoor');
 });
 
-test('moved Add reminder opens and closes the existing plant-reminder dialog and passes the existing save callback', () => {
-  const app = harness(); button(app.render(), 'Add reminder').props.onClick();
-  let tree = app.render(), dialog = all(tree, n => n.type === 'Dialog' && n.props.title === 'Add reminder')[0];
-  assert.ok(dialog);
-  const reminders = all(dialog, n => n.type === 'PlantReminders')[0];
+test('the task dialog extras preserve existing plant reminder saving and account notification settings', () => {
+  const app = harness(), tree = app.render();
+  const reminders = all(extra(tree), n => n.type === 'PlantReminders')[0];
   assert.equal(reminders.props.plant.id, 'basil');
   assert.equal(reminders.props.onSave({ ...app.read(), reminders: [...saved.reminders, { id: 'custom|new', plantId: 'basil', title: 'New reminder', date: calendar.localDay() }] }), true);
   assert.equal(app.read().reminders.length, 2); assert.deepEqual(app.read().tasks, saved.tasks);
-  dialog.props.onClose(); tree = app.render();
-  assert.equal(all(tree, n => n.type === 'Dialog' && n.props.title === 'Add reminder').length, 0);
-  button(tree, 'Add reminder').props.onClick();
-  assert.equal(all(app.render(), n => n.type === 'Dialog' && n.props.title === 'Add reminder').length, 1);
+  const summaries = tree => all(extra(tree), n => n.type === 'summary').map(text);
+  assert.deepEqual(summaries(tree), ['Plant reminders']);
+  assert.deepEqual(summaries(app.render('account')), ['Plant reminders', 'Phone reminders']);
 });
 
 test('switching between month and inline week views preserves the existing selected month', () => {
@@ -103,8 +102,7 @@ test('empty calendars keep the onboarding task and plant paths after consolidati
   assert.equal(all(tree, n => n.props?.id === 'calendar-start-title').length, 1);
   assert.equal(all(tree, n => n.type === 'AddTaskButton').length, 1);
   assert.ok(button(tree, 'Create your first garden'));
-  button(tree, 'Add reminder').props.onClick();
-  assert.match(text(all(app.render(), n => n.type === 'Dialog' && n.props.title === 'Add reminder')[0]), /Plant reminders need a saved plant/);
+  assert.match(text(extra(tree)), /Plant reminders need a saved plant/);
 });
 
 test('failed planning writes preserve stored data and expose the save error inside the overview', () => {
@@ -146,8 +144,7 @@ test('next-step count updates after completion and uses correct singular and zer
   const app = harness([plant], options);
   const countText = tree => text(byClass(all(byClass(tree, 'calendar-focus'), n => n.type === 'summary')[0], 'calendar-focus-count'));
   assert.equal(countText(app.render()), '1 task this week');
-  button(app.render(), 'Add reminder').props.onClick();
-  const reminderEditor = all(app.render(), n => n.type === 'PlantReminders')[0];
+  const reminderEditor = all(extra(app.render()), n => n.type === 'PlantReminders')[0];
   reminderEditor.props.onSave({ ...app.read(), tasks: { 'custom|one': { status: 'done' } } });
   assert.equal(countText(app.render()), '0 tasks this week');
   assert.equal(app.read().reminders.length, 1);

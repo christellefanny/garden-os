@@ -52,7 +52,7 @@ try {
     const sidebar = page.getByRole('navigation', { name: 'Garden Atelier navigation' });
     const sections = page.getByRole('navigation', { name: 'Calendar sections' });
     const overview = page.locator('.calendar-overview-card'), planning = page.locator('.calendar-planning');
-    const toolbar = page.locator('.calendar-toolbar'), add = toolbar.getByRole('button', { name: 'Add reminder', exact: true });
+    const toolbar = page.locator('.calendar-toolbar'), add = toolbar.getByRole('button', { name: '+ Add task', exact: true });
     assert.equal(await overview.getByRole('heading', { name: 'Today & this week', includeHidden: true }).count(), 1);
     const nextSteps = overview.locator('.calendar-focus'), nextSummary = nextSteps.locator(':scope > summary');
     assert.equal(await nextSteps.getAttribute('open'), null);
@@ -90,7 +90,7 @@ try {
     await page.getByRole('heading', { name: 'My tasks', exact: true }).waitFor();
     await toolbar.getByRole('button', { name: 'Monthly Calendar', exact: true }).click();
     const positions = await toolbar.evaluate(el => {
-      const month = el.querySelector('input').getBoundingClientRect(), add = el.querySelector('.calendar-add-reminder').getBoundingClientRect();
+      const month = el.querySelector('input').getBoundingClientRect(), add = el.querySelector('.add-task-button').getBoundingClientRect();
       return { monthRight: month.right, addLeft: add.left, topDifference: Math.abs(month.top - add.top) };
     });
     assert.ok(positions.addLeft > positions.monthRight && positions.topDifference < 10, JSON.stringify(positions));
@@ -127,9 +127,10 @@ try {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await planning.locator('summary').click();
     // Reminder creation, dismissal, repeated opening, and reload preserve data.
-    await add.click(); await page.getByRole('dialog', { name: 'Add reminder', exact: true }).waitFor();
+    await add.click(); await page.getByRole('dialog', { name: 'Add a task', exact: true }).waitFor();
     await page.keyboard.press('Escape'); await add.click();
-    let dialog = page.getByRole('dialog', { name: 'Add reminder', exact: true });
+    let dialog = page.getByRole('dialog', { name: 'Add a task', exact: true });
+    await dialog.locator('summary').filter({ hasText: 'Plant reminders' }).click();
     await dialog.getByLabel('Remind me to', { exact: true }).fill('Check new basil leaves');
     await dialog.getByLabel('Reminder date', { exact: true }).fill(upcoming);
     await dialog.getByRole('button', { name: 'Add reminder', exact: true }).click();
@@ -185,11 +186,12 @@ try {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     const personal = page.getByRole('region', { name: 'My tasks', exact: true });
-    await personal.getByRole('button', { name: '+ Add task', exact: true }).click();
+    await add.click();
     const taskForm = page.getByRole('dialog', { name: 'Add a task', exact: true });
     await taskForm.getByLabel('Task', { exact: true }).fill('Clean drip filter');
     await taskForm.getByLabel('Due date', { exact: true }).fill(upcoming);
-    await taskForm.getByLabel('Phone reminder', { exact: true }).selectOption('1');
+    await taskForm.getByRole('checkbox', { name: 'Remind me', exact: true }).check();
+    await taskForm.getByLabel('Reminder timing', { exact: true }).selectOption('1');
     await taskForm.getByRole('button', { name: 'Save task', exact: true }).click();
     await personal.getByRole('button', { name: 'Clean drip filter', exact: true }).waitFor();
     const storedTask = await page.evaluate(user => JSON.parse(localStorage.getItem(`garden-os-calendar-${user}`)).reminders.find(task => task.title === 'Clean drip filter'), user);
@@ -198,7 +200,7 @@ try {
     await personal.getByRole('checkbox', { name: 'Complete Clean drip filter', exact: true }).check();
     assert.equal(await personal.getByRole('checkbox', { name: 'Complete Clean drip filter', exact: true }).isChecked(), true);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${guest ? 'guest' : 'account'}: merged overview, right-aligned reminder, saved planning controls, reminder create/reopen/reload, task completion/undo, month switching, navigation history, five widths, four seasonal accessibility checks.`);
+    console.log(`PASS ${guest ? 'guest' : 'account'}: merged overview, single right-aligned task action, saved planning controls, reminder create/reopen/reload, task completion/undo, month switching, navigation history, five widths, four seasonal accessibility checks.`);
     await context.close();
   }
 } catch (error) { console.error(error); console.error(logs.slice(-3500)); process.exitCode = 1; }

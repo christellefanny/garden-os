@@ -42,7 +42,8 @@ try {
   await page.getByRole('heading',{name:'Make this calendar yours'}).waitFor();
   assert.equal(await page.getByText(/Add plants in Plant Vault first/).count(),0);
   await page.screenshot({path:`${out}/calendar-empty-desktop.png`});
-  await page.getByRole('button',{name:'Add reminder',exact:true}).click();
+  await page.getByRole('button',{name:'+ Add task',exact:true}).click();
+  await page.getByRole('dialog').locator('summary').filter({hasText:'Plant reminders'}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Create your first garden',exact:true}).click();
   await page.getByRole('dialog',{name:'Create your garden'}).waitFor();
   await page.getByLabel('Garden Name',{exact:true}).fill('My first kitchen garden');
