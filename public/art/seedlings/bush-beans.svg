@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<defs>
+<linearGradient id="rich" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#98aa65"/><stop offset=".48" stop-color="#66935d"/><stop offset="1" stop-color="#355f4c"/></linearGradient>
+<linearGradient id="soft" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c0c584"/><stop offset="1" stop-color="#73945b"/></linearGradient>
+</defs>
+<style>.glint{stroke:#f4f1ba;stroke-opacity:.63;stroke-width:1.5;stroke-linecap:round;fill:none}path{stroke-linejoin:round;stroke-linecap:round}</style>
+<path fill="#cbb68a" opacity=".52" d="M14 58c3-3 35-5 39-1 4 5-42 7-39 1Z"/>
+<path d="M34 58Q30 38 32 24" fill="none" stroke="#426c43" stroke-width="4.6"/>
+<path d="M31 43C25 48 17 46 15 41C15 35 26 37 31 43ZM34 44C39 37 47 35 50 40C49 46 41 49 34 44Z" fill="url(#soft)"/>
+<path d="M31 29C26 34 21 24 17 31C11 32 8 25 4 15C13 17 19 8 25 9C32 10 38 21 31 29Z" fill="url(#rich)"/>
+<path d="M33 29C36 35 42 30 45 33C51 33 56 24 61 16C54 17 50 9 43 7C37 7 31 17 33 29Z" fill="url(#rich)"/>
+<path d="M30 27Q21 20 11 17M35 28Q44 22 54 17M23 22l-1-8M43 23l2-9" class="glint"/></svg>
