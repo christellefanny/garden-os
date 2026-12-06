@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<defs>
+<linearGradient id="rich" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#98aa65"/><stop offset=".48" stop-color="#66935d"/><stop offset="1" stop-color="#355f4c"/></linearGradient>
+<linearGradient id="soft" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c0c584"/><stop offset="1" stop-color="#73945b"/></linearGradient>
+</defs>
+<style>.glint{stroke:#f4f1ba;stroke-opacity:.63;stroke-width:1.5;stroke-linecap:round;fill:none}path{stroke-linejoin:round;stroke-linecap:round}</style>
+<path fill="#cbb68a" opacity=".52" d="M14 58c3-3 35-5 39-1 4 5-42 7-39 1Z"/>
+<path d="M32 58C33 48 33 27 32 13" stroke="#547842" stroke-width="4" fill="none"/>
+<path d="M32 44C22 48 12 45 8 37C16 35 27 37 32 44ZM33 44C44 48 53 44 57 36C48 35 39 38 33 44Z" fill="url(#soft)"/>
+<path d="M32 32C17 34 8 25 4 16C17 12 28 20 32 32ZM33 32C48 33 55 24 60 13C46 13 37 19 33 32Z" fill="url(#rich)"/>
+<path d="M32 23Q25 12 30 5Q37 12 34 23Z" fill="#758f4a"/>
+<path d="M10 18L29 29M53 17L36 29M13 38L27 42M51 38L37 42" class="glint"/></svg>
