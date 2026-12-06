@@ -1332,9 +1332,9 @@ button.task-ring::after {
 .calendar-view-controls {display:flex;align-items:center;flex-wrap:wrap;gap:14px;min-width:0;}
 .calendar-view-controls>label {display:flex;align-items:center;gap:8px;min-width:0;}
 .calendar-view-controls input {margin-left:0;min-width:0;min-height:44px;}
-.calendar-toolbar .calendar-add-reminder {margin-left:auto;min-height:46px;padding:12px 18px;border-radius:9px;font-weight:700;white-space:nowrap;}
-@media(max-width:700px) {.calendar-overview-card .atelier-interior-copy{padding:24px}.conservatory-calendar .calendar-disclosure-summary{padding-inline:16px}.calendar-focus-content{padding:4px 24px 22px}.calendar-planning-content{padding:4px 16px 20px}.calendar-view-controls{gap:10px}.calendar-view-controls>button{font-size:12px;padding:11px 12px}.calendar-toolbar .calendar-add-reminder{font-size:12px;padding:11px 12px}}
-@media(max-width:600px) {.calendar-overview-card .atelier-interior-copy{padding:6px 24px 24px}.calendar-overview-card .atelier-interior-art{height:110px}.calendar-overview-card .atelier-interior-art img{max-height:130px}.calendar-toolbar{column-gap:10px}.calendar-view-controls{display:contents}.calendar-view-controls>label{flex:1 1 150px;font-size:12px}.calendar-view-controls input{width:100%;max-width:170px}.calendar-toolbar .calendar-add-reminder{margin-left:auto}}
+
+@media(max-width:700px) {.calendar-overview-card .atelier-interior-copy{padding:24px}.conservatory-calendar .calendar-disclosure-summary{padding-inline:16px}.calendar-focus-content{padding:4px 24px 22px}.calendar-planning-content{padding:4px 16px 20px}.calendar-view-controls{gap:10px}.calendar-view-controls>button{font-size:12px;padding:11px 12px}}
+@media(max-width:600px) {.calendar-overview-card .atelier-interior-copy{padding:6px 24px 24px}.calendar-overview-card .atelier-interior-art{height:110px}.calendar-overview-card .atelier-interior-art img{max-height:130px}.calendar-toolbar{column-gap:10px}.calendar-view-controls{display:contents}.calendar-view-controls>label{flex:1 1 150px;font-size:12px}.calendar-view-controls input{width:100%;max-width:170px}}
 .calendar-month-panel { padding:24px; border:1px solid #dbe1d1; border-radius:10px; background:#fffef9; }
 .calendar-month-panel .section-heading { margin:0 0 20px; }
 .month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
@@ -2055,10 +2055,6 @@ html[data-season] {--background:#f8f6f0;--surface:#fffdf8;--surface-alt:#f1eee5;
 
 /* Keep quick capture available without covering the last page controls. */
 .conservatory-content {padding-bottom:calc(100px + env(safe-area-inset-bottom, 0px));}
-.floating-add-task {position:fixed;right:max(24px, env(safe-area-inset-right, 0px));bottom:calc(24px + env(safe-area-inset-bottom, 0px));z-index:35;min-height:52px;padding:14px 22px;border-radius:999px;box-shadow:0 5px 22px #273b302e;border:1px solid #ffffff50;font-weight:700;}
-.floating-task-status {position:fixed;right:24px;bottom:calc(88px + env(safe-area-inset-bottom, 0px));z-index:35;max-width:min(310px, calc(100vw - 32px));font-size:13px;line-height:1.5;color:var(--foreground);}
-.floating-task-status:not(:empty) {padding:12px 16px;border:1px solid var(--border);border-radius:12px;background:var(--card, #fffdf8);box-shadow:0 4px 18px #273b301a;}
-@media(max-width:540px){.floating-add-task{right:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));min-height:48px;padding:12px 18px;}.floating-task-status{right:16px;bottom:calc(76px + env(safe-area-inset-bottom, 0px));}}
 
 /* Photo-to-layout: the same cream surfaces and seasonal ink as the studio. */
 .photo-layout-entry {display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:center;margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(115deg,var(--atelier-light),var(--surface) 70%);}
@@ -2514,8 +2510,6 @@ html[data-season] {--background:#f8f6f0;--surface:#fffdf8;--surface-alt:#f1eee5;
 .guided-layout-cover>summary{cursor:pointer;padding:.6rem 0;min-height:44px}
 .guided-layout-steps{scroll-margin-top:1rem}
 /* Keep the site-wide task action available without covering the guided footer. */
-body:has(.layout-studio) .floating-add-task{position:static;margin:1rem 1.5rem;align-self:flex-end}
-body:has(.layout-studio) .floating-task-status{position:static;margin:0 1.5rem 1rem}
 
 /* Two clear destinations before choosing a design. */
 .layout-entry-choices, .layout-start-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
@@ -2541,3 +2535,20 @@ body:has(.layout-studio) .floating-task-status{position:static;margin:0 1.5rem 1
 .beginner-guide-task .inline-task-status {font-size:12px;color:var(--foreground);}
 .beginner-guide-task .inline-task-status:empty {position:absolute;}
 .beginner-guide-task > .add-task-button {min-height:44px;border:1px solid var(--border);border-radius:10px;padding:8px 14px;}
+
+/* Task creation lives beside other page actions, not against the screen edge. */
+.calendar-entry-actions,.garden-collection-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.calendar-entry-actions{margin-inline-start:auto;max-width:100%;min-width:0}
+
+.calendar-entry-actions .add-task-button,.garden-collection-actions .add-task-button{min-height:44px}
+.calendar-entry-actions .inline-task-status,.garden-collection-actions .inline-task-status{flex-basis:100%}
+.inline-task-status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.garden-collection-actions{margin-top:20px}
+.garden-collection-actions .garden-create-button{margin:0}
+.flower-corner-task-actions{width:min(100%, 72rem);padding:0 1.25rem 2rem;margin-inline:auto}
+@media(max-width:600px){.calendar-entry-actions{margin-inline-start:0;flex-basis:100%;margin-block-start:.55rem}}
+
+.personal-task-form .personal-task-remind {display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;}
+.personal-task-form .personal-task-remind input {width:18px;height:18px;min-height:0;accent-color:var(--accent);}
+.calendar-task-options {margin-top:20px;border-top:1px solid var(--border);padding-top:6px;}
+.calendar-task-options > details > summary {cursor:pointer;min-height:44px;padding:12px 0;font-size:14px;font-weight:600;}

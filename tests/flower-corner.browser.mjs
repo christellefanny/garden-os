@@ -67,7 +67,7 @@ try{
   if(width>1000){assert.ok(portraitBounds.width>=400);const copy=await guide.locator('.corner-guide-copy').boundingBox();assert.ok(copy.x>=portraitBounds.x+portraitBounds.width-1);assert.ok(copy.x-portraitBounds.x-portraitBounds.width<=30);}
   assert.equal(page.url(),libraryUrl);
   assert.equal(await page.getByRole('searchbox',{name:'Search the Library'}).inputValue(),'statice');
-  const task=guide.locator('.floating-add-task');
+  const task=guide.locator('.flower-corner-task-actions .add-task-button');
   assert.equal(await task.count(),1);await task.click();
   await guide.getByLabel('Task',{exact:true}).fill('Cancelled draft, do not save');
   await guide.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -105,7 +105,7 @@ try{
   }
   for(const name of ['When & How to Plant','Cut Flowers & Bouquets','Seed Saving & Next Season','Library']){
    await page.getByRole('button',{name,exact:true}).click();
-   assert.equal(await page.locator('.floating-add-task').count(),1);
+   assert.equal(await page.locator('.flower-corner-task-actions .add-task-button').count(),1);
    assert.equal(await page.locator('.corner-public-note').count(),1);
    assert.equal(await page.getByTestId('cut-flower-guidance-note').count(),0);
    assert.equal(await page.getByText('A guide, not a universal planting date.',{exact:true}).count(),0);

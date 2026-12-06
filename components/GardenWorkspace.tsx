@@ -628,7 +628,7 @@ export default function GardenWorkspace({
                 </section>
                 <section className="settings-card"><p className="modern-eyebrow">Your growing world</p><h2>Garden account</h2><p>{gardens.length} {gardens.length===1?"garden":"gardens"} · {spaces.length} {spaces.length===1?"growing space":"growing spaces"}</p><p>Manage locations, gardening years, bed dimensions and growing spaces in My Gardens.</p><div className="interior-actions"><button className="seasonal-button" onClick={()=>navigate("My Gardens")}>Manage gardens</button><button className="seasonal-outline" onClick={()=>void onSignOut()}>{guestMode ? "Leave guest garden" : "Sign out"}</button></div></section>
                 <section className="settings-card appearance-card"><p className="modern-eyebrow">The rhythm of the year</p><h2>Seasonal appearance</h2><p>Choose Automatic or your favorite season in the top navigation. The conservatory stays familiar as its accents change.</p><div className="season-swatches" aria-hidden="true"><span>Spring</span><span>Summer</span><span>Fall</span><span>Winter</span></div></section>
-                <section className="settings-card"><p className="modern-eyebrow">A gentle nudge</p><h2>Care reminders & weekly emails</h2><p>Open Calendar for weekly email settings. Use Add reminder there to manage phone notifications and individual reminders.</p><button className="seasonal-outline" onClick={()=>navigate("Growing Calendar")}>Notification settings</button></section>
+                <section className="settings-card"><p className="modern-eyebrow">A gentle nudge</p><h2>Care reminders & weekly emails</h2><p>Open Calendar for weekly email settings. In Calendar, open Add task → Phone reminders to manage notifications on this device.</p><button className="seasonal-outline" onClick={()=>navigate("Growing Calendar")}>Notification settings</button></section>
               </div>
             </section>
           )}
@@ -711,6 +711,7 @@ export default function GardenWorkspace({
                 disabled={busy || !loaded}
                 onBlooms={() => navigate("Flower Garden")}
                 onInspiration={() => navigateGardenSection("Garden Inspiration")}
+                taskAction={<AddTaskButton userId={userId} secondary announceSaved />}
                 onOpen={openGarden}
                 onNew={() => setGardenForm("new")}
               />}
@@ -1018,7 +1019,6 @@ export default function GardenWorkspace({
         </div>
       </div>
       {picturesGarden && <Dialog title={`${picturesGarden.name} · ${picturesGarden.year} pictures`} onClose={() => setPicturesGardenId(null)}><GardenPictures key={`${userId}:${picturesGarden.id}`} userId={userId} gardenId={picturesGarden.id} gardenName={picturesGarden.name} embedded /></Dialog>}
-      {page !== "Beginner’s Guide" && !calendarOpen && <AddTaskButton userId={userId} floating />}
     </main>
     </>
   );

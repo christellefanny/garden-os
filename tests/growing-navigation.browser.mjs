@@ -70,7 +70,7 @@ try {
       await page.reload(); await sections(page).waitFor(); await verifyCurrent(page, label, view);
     }
     await navigateGarden(page, 'Tasks');
-    await page.locator('.floating-add-task').click();
+    await page.locator('.tasks-page .add-task-button').click();
     await page.getByRole('dialog').getByLabel('Task', { exact: true }).fill('Navigation regression task');
     await page.getByRole('button', { name: 'Save task', exact: true }).click();
     await page.getByText('Navigation regression task', { exact: true }).first().waitFor();

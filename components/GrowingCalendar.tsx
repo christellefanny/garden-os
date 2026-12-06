@@ -55,7 +55,6 @@ export default function GrowingCalendar({
     }
   });
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [addingReminder, setAddingReminder] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -266,16 +265,35 @@ export default function GrowingCalendar({
             </label>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setAddingReminder(true)}
-          className="seasonal-button calendar-add-reminder"
-        >
-          Add reminder
-        </button>
+        <div className="calendar-entry-actions" role="group" aria-label="Calendar actions">
+          <AddTaskButton userId={userId} onSaved={setOptions} announceSaved extraOptions={close => (
+            <div className="calendar-task-options">
+              <details>
+                <summary>Plant reminders</summary>
+                {plants.length ? <>
+                  <label className="mt-3 block text-sm font-bold">
+                    Plant
+                    <select className="seasonal-input mt-2 w-full rounded-xl border p-3" value={selectedPlantId}
+                      onChange={(event) => setSelectedPlantId(event.target.value)}>
+                      {[...plants].sort((a, b) => a.name.localeCompare(b.name)).map(plant => (
+                        <option key={plant.id} value={plant.id}>{plant.name}{plant.variety ? ` · ${plant.variety}` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {plants.find(plant => plant.id === selectedPlantId) && (
+                    <PlantReminders key={selectedPlantId} plant={plants.find(plant => plant.id === selectedPlantId)!} options={options} onSave={save} />
+                  )}
+                </> : <div>
+                  <p className="seasonal-muted my-3">Plant reminders need a saved plant. Add one to a bed or container to get started.</p>
+                  <button type="button" className="seasonal-button min-h-11 rounded-xl px-4" onClick={() => { close(); onAddPlant(); }}>{garden ? "Add your first plant" : "Create your first garden"}</button>
+                </div>}
+              </details>
+              {userId !== "guest" && <details><summary>Phone reminders</summary><div ref={setControlsTarget} /></details>}
+            </div>
+          )} />
+        </div>
       </div>
       {view === "month" && <>
-        <div className="mb-3"><AddTaskButton userId={userId} onSaved={setOptions} announceSaved /></div>
         <BotanicalCalendar
           month={month}
           today={today}
@@ -322,10 +340,7 @@ export default function GrowingCalendar({
           ))}
         </section>
         <section className="seasonal-card rounded-2xl border p-4 sm:p-6" aria-labelledby="calendar-personal-title">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="calendar-personal-title" className="font-serif text-2xl">My tasks</h2>
-            <AddTaskButton userId={userId} onSaved={setOptions} announceSaved />
-          </div>
+          <h2 id="calendar-personal-title" className="font-serif text-2xl">My tasks</h2>
           {!personalTasks.length && <p className="seasonal-muted mt-3 text-sm">Add a task or save a suggestion from the planting guide.</p>}
           {personalTasks.map(task => {
             const daysBefore = taskReminderDays(options, task.id);
@@ -482,55 +497,9 @@ export default function GrowingCalendar({
         <PhoneReminders
           userId={userId}
           tasks={reminderTasks}
-          showControls={addingReminder && !!controlsTarget}
+          showControls={!!controlsTarget}
           controlsTarget={controlsTarget}
         />
-      )}
-      {userId === "guest" && addingReminder && (
-        <p className="interior-notice">
-          Your calendar reminders are saved on this device. Background phone
-          delivery requires an account; use Save to an account above.
-        </p>
-      )}
-      {addingReminder && (
-        <Dialog title="Add reminder" onClose={() => setAddingReminder(false)}>
-          {plants.length ? (
-            <>
-              <label className="block text-sm font-bold">
-                Plant
-                <select
-                  className="seasonal-input mt-2 w-full rounded-xl border p-3"
-                  value={selectedPlantId}
-                  onChange={(event) => setSelectedPlantId(event.target.value)}
-                >
-                  {[...plants]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((plant) => (
-                      <option key={plant.id} value={plant.id}>
-                        {plant.name}
-                        {plant.variety ? ` · ${plant.variety}` : ""}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {plants.find((plant) => plant.id === selectedPlantId) && (
-                <PlantReminders
-                  key={selectedPlantId}
-                  plant={plants.find((plant) => plant.id === selectedPlantId)!}
-                  options={options}
-                  onSave={save}
-                />
-              )}
-            </>
-          ) : (
-            <div>
-              <p className="seasonal-muted mb-4">Plant reminders need a saved plant. Add one to a bed or container to get started.</p>
-              <button type="button" className="seasonal-button min-h-11 rounded-xl px-4" onClick={() => { setAddingReminder(false); onAddPlant(); }}>{garden ? "Add your first plant" : "Create your first garden"}</button>
-              <p className="seasonal-muted mt-4 text-sm">For a task that is not tied to a plant, close this window and choose Add task.</p>
-            </div>
-          )}
-          <div ref={setControlsTarget} />
-        </Dialog>
       )}
       {editingTaskId && <Dialog title="Edit calendar task" onClose={() => setEditingTaskId(null)}>
         <form className="mt-3 grid gap-4" onSubmit={editTaskSave}>

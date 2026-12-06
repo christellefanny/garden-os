@@ -86,7 +86,7 @@ try {
     await page.locator('.beginner-guide-task').getByRole('status').getByText('Task saved. Find it in Tasks and Calendar.').waitFor();
     await button('Sketch a layout').click();
     await page.waitForURL(/view=garden-layout/);
-    await page.locator('.floating-add-task').waitFor();
+    assert.equal(await page.locator('.floating-add-task').count(), 0);
   };
   await checkGuide();
   await navigateGarden(page, 'Settings');

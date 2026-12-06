@@ -340,6 +340,7 @@ export function ModernDashboard({
       {firstGardenSteps}
       {showPlantingNow && <div className="atelier-planting-lead"><GuestPlantingNow /></div>}
       {afterLead}
+      {emptyGuest && <div className="dashboard-add-task"><AddTaskButton userId={userId} onSaved={setOptions} announceSaved secondary /></div>}
       {!emptyGuest && <div className="atelier-home-sections">
         <section className="modern-card atelier-gardens-panel">
           <div className="modern-card-title">
@@ -368,7 +369,7 @@ export function ModernDashboard({
             <button type="button" onClick={()=>navigate("My Gardens")}><span className="stat-icon"><LineIcon index={0}/></span><span><b>{gardens.length}</b><strong>Gardens</strong><small>{allSpaces.filter(space=>!details(space).archived).length} growing spaces</small></span><span aria-hidden="true">›</span></button>
             <button type="button" onClick={()=>navigate("Tasks")}><span className="stat-icon"><LineIcon index={2}/></span><span><b>{confirmed.length}</b><strong>Tasks</strong><small>Saved tasks &amp; reminders</small></span><span aria-hidden="true">›</span></button>
           </div>
-          <div className="dashboard-add-task"><AddTaskButton userId={userId} onSaved={setOptions}/></div>
+          <div className="dashboard-add-task"><AddTaskButton userId={userId} onSaved={setOptions} announceSaved/></div>
         </aside>
       </div>}
       {userId!=="guest"&&vault.length>0&&<div className="modern-stats dashboard-collection-stats">
@@ -613,7 +614,7 @@ export function TasksPage({
   return (
     <section className="interior-page tasks-page atelier-welcoming-page">
       <InteriorHeader illustration="tasks" title="Tasks" eyebrow="Little by little, a garden grows" description="A few thoughtful steps for today and the days ahead. Make a little time for the garden, and enjoy watching it grow.">
-        <AddTaskButton userId={userId} onSaved={setOptions}/>
+        <AddTaskButton userId={userId} onSaved={setOptions} announceSaved/>
         <ItemPicturesButton userId={userId} collection="tasks" title="Task pictures"/>
         <button className="seasonal-outline" onClick={onCalendar}>Open Calendar</button>
       </InteriorHeader>

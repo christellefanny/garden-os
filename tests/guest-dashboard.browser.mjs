@@ -128,12 +128,12 @@ try {
   assert.equal(await page.locator('.home-workspace-tools').count(), 0);
   assert.equal(await page.locator('.modern-dashboard .guest-storage-notice').count(), 0);
   assert.equal(await guestNotice.count(), 1);
-  await button('Add reminder').waitFor();
+  await button('+ Add task').waitFor();
   assert.equal(await page.getByRole('region', { name: 'Weekly garden emails' }).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 
   await navigateGarden(page, 'Home');
-  await page.locator('.floating-add-task').click();
+  await page.locator('.dashboard-add-task .add-task-button').click();
   await page.getByLabel('Task', { exact: true }).fill('Water the seedlings');
   await button('Save task').click();
   await page.locator('.week-card').getByText('Water the seedlings', { exact: true }).waitFor();
