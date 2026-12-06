@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import TrafficAnalytics from "./traffic-analytics";
+import Link from "next/link";
+import AskSage from "@/components/AskSage";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -34,6 +36,12 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         {children}
+        {process.env.GARDEN_CONTACT_ENABLED === "true" && (
+          <footer className="mx-auto w-full max-w-5xl px-5 pt-5 pb-24 text-sm">
+            <Link className="font-semibold underline underline-offset-4" href="/contact">Contact Us</Link>
+          </footer>
+        )}
+        {process.env.GARDEN_SAGE_ENABLED === "true" && <AskSage />}
         <TrafficAnalytics />
       </body>
     </html>
