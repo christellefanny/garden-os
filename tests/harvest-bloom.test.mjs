@@ -31,3 +31,10 @@ test('Vault estimates are exact only for known varieties; missing timing is not 
   assert.equal(get('Uncatalogued','Unknown','Flower').duration,'No verified estimate');
   assert.equal(timingSearch('Japanese Painted Fern')[0].duration,'Does not flower');
 });
+
+test('mature illustrations use reviewed tiles, not generic foliage',()=>{
+  for (const id of ['kilimanjaro','garden-party-blend','cape-marigold','watermelon','arugula','cabbage','basil','catalog-corn','day-neutral-strawberry']) {
+    assert.ok(plantTimingRows.find(row=>row.id===id)?.art?.sprite, id);
+  }
+  assert.equal(plantTimingRows.find(row=>row.id==='german-chamomile').art,undefined);
+});
