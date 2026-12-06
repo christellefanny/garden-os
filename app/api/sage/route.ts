@@ -8,7 +8,9 @@ const unavailable = () => betaJson({error:"Sage is taking a break right now. You
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return betaJson({error:"Open Ask Sage from Garden Atelier."},403);
-  if (process.env.GARDEN_SAGE_ENABLED !== "true" || (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN)) return unavailable();
+  // The AI SDK also resolves Vercel OIDC from the function request context.
+  // An env-only check rejects valid deployed requests before the SDK can authenticate.
+  if (process.env.GARDEN_SAGE_ENABLED !== "true") return unavailable();
 
   let input;
   try {
@@ -44,7 +46,9 @@ export async function POST(request: Request) {
     });
     if (!text?.trim()) throw new Error("empty response");
     return betaJson({answer:text.trim().slice(0,SAGE_MAX_ANSWER)});
-  } catch {
+  } catch (error) {
+    const kind = error instanceof Error && /^[a-zA-Z0-9_]{1,64}$/.test(error.name) ? error.name : "UnknownError";
+    console.warn("garden-sage-provider-error", kind);
     return betaJson({error:"Sage couldn’t finish that answer. Please try again in a little while."},502);
   }
 }
