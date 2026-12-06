@@ -28,6 +28,7 @@ test('database reserves individual and total beta limits atomically and prevents
     await assert.rejects(check('sage',a,2,3), /permission denied/);
     await db.exec('reset role; set role authenticated;');
     await assert.rejects(check('sage',a,2,3), /permission denied/);
+    await assert.rejects(db.query('select * from public.garden_beta_daily_quota'), /permission denied/);
     await db.exec('reset role; set role service_role;');
     const reservations=await Promise.all([check('sage',a,2,3),check('sage',a,2,3),check('sage',a,2,3)]);
     assert.equal(reservations.filter(Boolean).length,2);
@@ -38,6 +39,6 @@ test('database reserves individual and total beta limits atomically and prevents
     assert.equal(await check('contact',b,3,41),false);
     assert.equal(await check('sage',a,11,100),false);
     assert.equal(await check('sage','*',2,3),false);
-    await assert.rejects(db.query('select * from public.garden_beta_daily_quota'), /permission denied/);
+    assert.equal((await db.query('select pg_catalog.count(*)::integer as n from public.garden_beta_daily_quota')).rows[0].n, 5);
   } finally {await db.close()}
 });

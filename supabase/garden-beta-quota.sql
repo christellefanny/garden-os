@@ -9,10 +9,14 @@ create table if not exists public.garden_beta_daily_quota (
 );
 alter table public.garden_beta_daily_quota enable row level security;
 revoke all on public.garden_beta_daily_quota from public, anon, authenticated, service_role;
+grant select, insert, update, delete on public.garden_beta_daily_quota to service_role;
+drop policy if exists garden_beta_backend_only on public.garden_beta_daily_quota;
+create policy garden_beta_backend_only on public.garden_beta_daily_quota for all to service_role
+  using (true) with check (true);
 
 create or replace function public.garden_beta_reserve(
   p_feature text, p_identity text, p_limit integer, p_global_limit integer
-) returns boolean language plpgsql security definer set search_path = '' as $$
+) returns boolean language plpgsql security invoker set search_path = '' as $$
 declare
   today date := (now() at time zone 'UTC')::date;
   feature_count integer;
