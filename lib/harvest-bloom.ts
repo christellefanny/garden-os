@@ -127,7 +127,23 @@ const fallback = libraryDesignPlants.filter(p => !known.some(x=> x.id === p.libr
 } satisfies PlantTiming));
 const featured = ['amish-paste','zinnias','bush-beans','full-size-carrots','alaska-shasta-daisy'];
 const rank = (id: string) => featured.includes(id) ? featured.indexOf(id) : featured.length;
-export const plantTimingRows: PlantTiming[] = [...known,...fallback].sort((a,b)=>rank(a.id)-rank(b.id) || a.name.localeCompare(b.name));
+// Only link artwork reviewed against the plant name and, for named flowers,
+// the packet's bloom form and color. Blend images are representative.
+const matureArtById = new Map<string, Art | undefined>([
+  ['kilimanjaro', vaultArt('White marigold')],
+  ['garden-party-blend', vaultArt('Dwarf Petunia')],
+  ['cape-marigold', vaultArt('African Daisy')],
+  ['watermelon', vaultArt('Watermelon')],
+  ['arugula', vaultArt('Arugula')],
+  ['cabbage', vaultArt('Cabbage', 'Green')],
+  ['basil', vaultArt('Basil')],
+  ['catalog-corn', vaultArt('Corn')],
+  ['day-neutral-strawberry', vaultArt('Strawberry')],
+]);
+export const plantTimingRows: PlantTiming[] = [...known,...fallback].map(r => {
+  const art = matureArtById.get(r.id);
+  return art ? {...r,art} : r;
+}).sort((a,b)=>rank(a.id)-rank(b.id) || a.name.localeCompare(b.name));
 const exactTiming = new Map(plantTimingRows.flatMap(r=>names(r).filter(Boolean).map(n=>[n,r] as const)));
 export function timingSearch(query: string) {
   const terms = normalizePlantTimingName(query).split(' ').filter(Boolean);

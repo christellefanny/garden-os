@@ -14,8 +14,8 @@ const seedlingArt: Partial<Record<string, string>> = {
   'alaska-shasta-daisy': 'alaska-shasta-daisy',
 };
 
-function MatureStage({ daisy = false }: { daisy?: boolean }) {
-  return !daisy ? <svg className={styles.stageIcon} aria-hidden="true" viewBox="0 0 64 64"><path d="M32 58c-1-21 1-37 6-53" stroke="#52754d" strokeWidth="2.4" fill="none"/><path d="M34 44C15 46 7 35 5 26c13-1 26 8 29 18Zm1-8c13 1 23-8 25-18-13 1-22 7-25 18Zm1-13C24 24 15 16 12 7c13 1 21 7 24 16Z" fill="#7da16b"/></svg> : <svg className={styles.stageIcon} aria-hidden="true" viewBox="0 0 64 64"><path d="M31 59c4-17 5-27 2-40" fill="none" stroke="#538051" strokeWidth="2.6"/><path d="M33 49C19 51 9 41 7 33c11 1 22 3 26 16Zm2-8c10 1 19-6 22-15-11 1-18 5-22 15Z" fill="#78a462"/><g fill="#f6e5c2" stroke="#9c754d" strokeWidth="0.75">{[0,60,120,180,240,300].map(a=><ellipse key={a} cx="33" cy="11" rx="4.8" ry="8" transform={`rotate(${a} 33 20)`}/>)}</g><circle cx="33" cy="20" r="6.8" fill="#ce9c55"/></svg>;
+function ShastaDaisyArt() {
+  return <svg className={styles.stageIcon} aria-hidden="true" viewBox="0 0 64 64"><path d="M31 59c4-17 5-27 2-40" fill="none" stroke="#538051" strokeWidth="2.6"/><path d="M33 49C19 51 9 41 7 33c11 1 22 3 26 16Zm2-8c10 1 19-6 22-15-11 1-18 5-22 15Z" fill="#78a462"/><g fill="#f6e5c2" stroke="#9c754d" strokeWidth="0.75">{[0,60,120,180,240,300].map(a=><ellipse key={a} cx="33" cy="11" rx="4.8" ry="8" transform={`rotate(${a} 33 20)`}/>)}</g><circle cx="33" cy="20" r="6.8" fill="#ce9c55"/></svg>;
 }
 
 export default function HarvestBloom() {
@@ -36,7 +36,8 @@ export default function HarvestBloom() {
       />}</div>
       <div className={styles.copy}><h2>{r.href ? <Link href={r.href}>{r.name}</Link> : r.name}</h2><p><strong>{r.event}</strong><span>{r.start}</span></p></div>
       <div className={styles.reward}>
-        <span className={styles.mature}>{r.art?.src ? <LayoutPlantArt plant={{name:r.name,...r.art}} size="100%"/> : <MatureStage daisy={r.id === 'alaska-shasta-daisy'} />}</span>
+        {r.art?.src ? <span className={styles.mature} aria-hidden="true" data-mature-art><LayoutPlantArt plant={{name:r.name,...r.art}} size="100%"/></span>
+          : r.id === 'alaska-shasta-daisy' ? <span className={styles.mature} aria-hidden="true" data-mature-art><ShastaDaisyArt /></span> : null}
         <span className={styles.duration}>{r.duration}</span>
       </div>
       {(r.details || r.source) && <details className={styles.notes}><summary>Timing notes</summary>{r.details && <p>{r.details}</p>}{r.source && <a href={r.source.url}>{r.source.title}</a>}</details>}

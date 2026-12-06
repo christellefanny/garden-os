@@ -56,6 +56,45 @@ try {
       });
     }
     const search = page.getByRole('searchbox',{name:'Search by plant or variety'});
+    if ([360,390].includes(width)) {
+      const matureCases = [
+        ['kilimanjaro', 'Kilimanjaro White African marigold', 'Summer to frost'],
+        ['garden party blend', 'Garden Party Blend petunia', 'Spring to frost'],
+        ['watermelon', 'Watermelon', '85–90 days'],
+        ['cape marigold', 'Cape Marigold African daisy', 'Best in mild weather'],
+      ];
+      const tiles = [];
+      const screenshots = [];
+      for (const [query, name, timing] of matureCases) {
+        await search.fill(query);
+        const target = row(name);
+        const art = target.locator('[data-mature-art] span[style*="background-image"]');
+        await art.waitFor();
+        assert.ok((await target.innerText()).includes(timing), name);
+        const tile = await art.evaluate(async element => {
+          const style = getComputedStyle(element);
+          const img = new Image();
+          img.src = style.backgroundImage.slice(5,-2);
+          await img.decode();
+          return style.backgroundImage + ' @ ' + style.backgroundPosition;
+        });
+        assert.ok(tile.includes('illustrated-collection-'), name);
+        tiles.push(tile);
+        if (width===360 && process.env.GARDEN_MATURE_SCREENSHOT) screenshots.push(await target.screenshot());
+      }
+      assert.equal(new Set(tiles).size, matureCases.length);
+      await search.fill('german chamomile');
+      const chamomile = row('German chamomile');
+      await chamomile.waitFor();
+      assert.equal(await chamomile.locator('[data-mature-art], svg').count(),0);
+      assert.match(await chamomile.innerText(),/Varies by variety/);
+      if (screenshots.length) {
+        const proof = await browser.newPage({viewport:{width:360,height:820},deviceScaleFactor:2});
+        await proof.setContent(`<html lang="en"><meta charset="utf-8"><style>body{box-sizing:border-box;margin:0;padding:16px;background:#f5f3ea;color:#20382d}header{font:bold 11px system-ui;letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid #d7ded0;padding-bottom:9px}h1{font:normal 28px Georgia;margin:12px 0 5px}p{font:13px system-ui;color:#485e51;margin:0 0 12px}.rows{border:1px solid #d7ded0;border-radius:12px;overflow:hidden}img{width:100%;height:auto;display:block}img+img{border-top:1px solid #dfe4d8}</style><main><header>Garden Atelier · Phone preview</header><h1>Harvest &amp; bloom</h1><p>Four rows from the working guide</p><div class="rows">${screenshots.map(img=>'<img alt="" src="data:image/png;base64,'+img.toString('base64')+'">').join('')}</div></main></html>`);
+        await proof.locator('main').screenshot({path:process.env.GARDEN_MATURE_SCREENSHOT});
+        await proof.close();
+      }
+    }
     await search.fill('shasta alaska');
     await page.getByRole('heading',{name:'Alaska Shasta daisy',exact:true}).waitFor();
     assert.equal(await list.getByRole('listitem').count(),1);
