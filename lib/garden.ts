@@ -21,6 +21,8 @@ export type Plant = {
   vaultPlantId?:string;
   category?: string;
   planted: string;
+  seasonYear?: number;
+  cleared?: string;
   status: "Growing" | "Planned" | "Finished";
 };
 export type Entry = {
@@ -43,6 +45,7 @@ export type SpaceDetails = {
   plants: Plant[];
   entries: Entry[];
   archived?: boolean;
+  seasonPins?: import("./season-memory.ts").SeasonPin[];
   sourceLegacyId?: string;
   sourceLayoutId?: string;
 };

@@ -1,0 +1,123 @@
+'use client';
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
+import Link from 'next/link';
+import LayoutPlantArt from '@/components/LayoutPlantArt';
+import {bedReplayAt,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
+import type {Entry} from '@/lib/garden';
+import SeasonMemory from '@/components/SeasonMemory';
+import type {MemoryPhoto,SeasonPin} from '@/lib/season-memory';
+import type {PlantTiming} from '@/lib/harvest-bloom';
+import styles from './BedReplay.module.css';
+const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
+type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;memory?:(month:number)=>ReactNode};
+export default function BedReplay({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,memory}:Props) {
+  const name=useId(),slider=useId();
+  const [month,setMonth]=useState(6);
+  const [sowDates,setSowDates]=useState<Record<string,string>>({});
+  const [edits,setEdits]=useState<Record<string,{start?:string;end?:string}>>({});
+  const [openGap,setOpenGap]=useState<string>();
+  const picker=useRef<HTMLDivElement>(null);
+  useEffect(()=>{ if (openGap) picker.current?.focus(); },[openGap]);
+  const [picks,setPicks]=useState<Record<string,{row:PlantTiming;from:string;end:string;first?:string;last?:string;method?:string}>>({});
+  function removePick(id:string) {
+    setPicks(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>key!==id)));
+  }
+  const state=plants.map(p=>({p,result:bedReplayAt(p,year,month,frost,entries,edits[p.id])}));
+  const gaps=state.filter(({result})=>result.label==='Open spot').length;
+  const monthName=replayMonths[month-3];
+  return <><section className={styles.replay} aria-labelledby={name}>
+    <header className={styles.head}><div><p className={styles.kicker}>SEASON-TO-SEASON MEMORY</p><h3 id={name}>Bed replay</h3>
+    <p>{bed} · {year} · {sample ? 'Sample garden' : 'Read-only planning view'}</p></div>
+    <span className={styles.badge}>{sample ? 'Example only' : 'Estimates ≠ observations'}</span></header>
+    <div className={styles.scrub}>
+      <label htmlFor={slider}><b>{monthName} {year}</b><span>{frost ? `Spring frost reference: ${day(year+'-'+frost)}` : 'No spring frost estimate set'}{fallFrost ? ` · Fall frost reference: ${day(year+'-'+fallFrost)}` : ''}</span></label>
+      <input id={slider} type="range" min="3" max="11" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>
+      <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=><button key={label} type="button" aria-label={label} aria-pressed={month===i+3} onClick={()=>setMonth(i+3)}>{label.slice(0,3)}</button>)}</div>
+    </div>
+    <p className={styles.caption} role="status">{monthName} view · {gaps ? `${gaps} potential open ${gaps===1?'spot':'spots'}` : 'No dated openings shown'}</p>
+    {state.length ? <ul className={styles.bed} aria-label="Plant groups in this bed">
+      {state.map(({p,result})=>{
+        const gap=(result.label==='Open spot' || result.label==='Finishing this month') && result.end;
+        const pick=picks[p.id];
+        const chosen=gap && pick?.end===gap ? pick : undefined;
+        const pansy=chosen?.row.id==='pansies';
+        const sowMonth=chosen ? Number(chosen.from.slice(5,7)) : 0;
+        const nextStage=chosen?.first ? month<sowMonth ? 'Planned'
+          : month<Number(chosen.first.slice(5,7)) ? 'Growing'
+          : chosen.last && month>Number(chosen.last.slice(5,7)) ? 'Past first harvest estimate' : 'First harvest window'
+          : 'When weather cools';
+        const seed=result.timing && replaySeedlingArt[result.timing.id];
+        // A muted botanical portrait is an identifier, not an observation of growth.
+        const earlyPortrait=result.stage==='waiting'||result.stage==='cool'||(result.art==='seedling'&&!seed);
+        const artStage=earlyPortrait && (seed||result.timing?.art) ? 'portrait' : result.art;
+        const gapId=`${slider}-gap-${p.id}`;
+        return <li key={p.id} data-replay-stage={result.stage} className={styles.zone}>
+          <div className={styles.crop}><div><h4>{p.name}{p.variety ? ' · '+p.variety : ''}</h4><p>{p.quantity} {p.quantity===1?'plant':'plants'}</p></div>
+            {result.timing && (seed||result.timing.art) && <div className={styles.art} data-art-stage={artStage} aria-hidden="true">
+              {seed && <span className={styles.seedArt}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={'/art/harvest-watercolor/'+seed+'.webp'} alt="" width="90" height="90"/>
+              </span>}
+              {result.timing.art && <span className={styles.matureArt} data-show-portrait={!seed}><LayoutPlantArt plant={{name:p.name,...result.timing.art}}/></span>}
+            </div>}
+          </div>
+          <strong className={styles.stage}>{result.label}</strong>
+          <p className={styles.source}>{result.caption}</p>
+          {result.stage==='cool' && <a className={styles.reference} href={warmingGuide}>Soil warmth guide</a>}
+          {gap && <div className={styles.succession}>
+            {chosen && <div className={styles.replacement} aria-live="polite">
+              <span>Next crop preview · {nextStage}</span><strong>{pansy ? 'Fall pansies' : chosen.row.name}</strong>
+              <p>{chosen.first && chosen.last ? `${chosen.method || 'Sow'} ${day(chosen.from)} · First harvest ${day(chosen.first)}–${day(chosen.last)}` : 'Use flowering starts once summer heat breaks.'}</p>
+              <button type="button" onClick={()=>removePick(p.id)}>Remove preview</button>
+            </div>}
+            <button type="button" className={styles.fill} aria-expanded={openGap===p.id} aria-controls={openGap===p.id ? gapId : undefined} onClick={()=>setOpenGap(openGap===p.id ? undefined : p.id)}>{openGap===p.id ? 'Close crop choices' : chosen ? 'Change preview crop' : '+ Fill this gap'}</button>
+
+          </div>}
+          {!sample&&<details className={styles.dates}><summary>Preview dates</summary>
+            <p>Edits here never change your saved bed or Calendar.</p>
+            <label>Start in bed<input type="date" min={year+'-01-01'} max={year+'-12-31'} value={edits[p.id]?.start || ''} onChange={e=>{const value=e.target.value;setEdits(prev=>({...prev,[p.id]:{...prev[p.id],start:value}}));}}/></label>
+            <label>Finish or clear<input type="date" min={year+'-01-01'} max={year+'-12-31'} value={edits[p.id]?.end || ''} onChange={e=>{const value=e.target.value;setEdits(prev=>({...prev,[p.id]:{...prev[p.id],end:value}}));}}/></label>
+          </details>}
+        </li>
+      })}
+    </ul>:<p className={styles.empty}>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</p>}
+    {state.map(({p,result})=>{
+      const gap=(result.label==='Open spot' || result.label==='Finishing this month') && result.end;
+      if (openGap!==p.id || !gap) return null;
+      const options=replaySuccession(year,month,gap,fallFrost,region,sowDates[p.id]);
+      const chosen=picks[p.id];
+      const pansy=chosen?.row.id==='pansies';
+      const gapId=`${slider}-gap-${p.id}`;
+      return <div className={styles.cropPicker} id={gapId} key={p.id} ref={picker} tabIndex={-1} role="region" aria-label="Succession crop choices"><h4>What can follow {p.name.toLowerCase()}?</h4>
+              {options ? <>
+                <label className={styles.dateField}>Plant next on <input type="date" value={options.from} min={gap} max={year+'-12-31'} onChange={e=>setSowDates(prev=>({...prev,[p.id]:e.target.value}))}/></label>
+                {region && <p className={styles.source}>Uses the <a className={styles.reference} href={northernPlantingGuide}>Northern Illinois planting windows</a>. {options.from.slice(5)>'08-14' ? 'The usual bush bean and broccoli windows have passed.' : options.from.slice(5)>'07-30' ? 'The usual broccoli transplant window has passed.' : ''}</p>}
+                <p className={styles.source}>{options.days>0 ? `${options.days} days from ${day(options.from)} to estimated fall frost.` : 'The estimated fall frost has passed.'}</p>
+                {options.crops.length ? <div className={styles.choices} role="group" aria-label="Crops that fit before frost">{options.crops.map(c=><button key={c.row.id} type="button" aria-pressed={chosen?.row.id===c.row.id && chosen.end===gap && chosen.from===options.from} onClick={()=>setPicks(prev=>({...prev,[p.id]:{...c,from:options.from,end:gap}}))}><b>{c.row.name}</b><span>{c.method==='Transplant' ? 'From transplant · ' : ''}{c.row.duration}{c.margin<10 ? ' · tight window' : ''}</span></button>)}</div> : <p className={styles.source}>No timed picks fit before frost.</p>}
+                {options.pansy && <div className={styles.choices}><button type="button" aria-pressed={pansy && chosen?.end===gap} onClick={()=>setPicks(prev=>({...prev,[p.id]:{row:options.pansy!,from:options.from,end:gap}}))}><b>Fall pansies</b><span>Flowering starts · not from seed</span></button><a className={styles.reference} href={pansyGuide}>Pansy planting guide</a></div>}
+                <p className={styles.source}>From Harvest and Bloom Timeline. Cool weather can slow growth; check your packet and forecast. <a className={styles.reference} href={fallGuide}>Fall planting guide</a></p>
+              </> : <p className={styles.source}>Set a first fall frost estimate in Calendar or your growing location to see what fits.</p>}
+            </div>
+    })}
+    <p className={styles.foot}>Plant groups are shown in list order, not at measured positions. Timing is estimated from bed planting dates or sourced frost-based windows. Only a dated finish can show an open spot. Crop picks are previews and don’t save.</p>
+  </section>{memory?.(month)}</>;
+}
+const examplePlants=[
+ ...sampleReplayPlants.map(p=>({...p,spacing:12})),
+ {id:'garlic',name:'Garlic',variety:'Music',quantity:6,spacing:6,planted:'2026-10-17',seasonYear:2027,status:'Growing' as const,cleared:'2027-07-18'},
+];
+const examplePhotos:MemoryPhoto[]=[
+ {id:'tomato-photo',name:'August tomato harvest',date:'2027-08-13',src:'/email/tomato.jpg'},
+ {id:'zinnia-photo',name:'Zinnias in bloom',date:'2027-08-07',src:'/email/zinnia.jpg'},
+ {id:'garlic-photo',name:'July garlic harvest',date:'2027-07-18',src:'/email/garlic.jpg'},
+];
+const examplePins:SeasonPin[]=[
+ {id:'tomato',photo:'tomato-photo',plantId:'tomato',outcome:'Thrived',date:'2027-08-13',x:.26,y:.3},
+ {id:'zinnia',photo:'zinnia-photo',plantId:'zinnia',outcome:'Save seeds',date:'2027-08-07',x:.71,y:.56},
+];
+export function SampleBedReplay() {
+  const [pins,setPins]=useState(examplePins);
+  return <BedReplay bed="Patio bed · 8 × 4 ft" year={2027} plants={examplePlants} frost="05-15" fallFrost="10-19" region="northern-il" sample
+    memory={month=><SeasonMemory bed="Patio bed" year={2027} plants={examplePlants} pins={pins} month={month} dimensions={{length_feet:8,width_feet:4,diameter_inches:null}} example={examplePhotos} onPins={async next=>{setPins(next);return true;}}/>}/>;
+}

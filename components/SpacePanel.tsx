@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import BedReplay from "@/components/BedReplay";
+import SeasonMemory from "@/components/SeasonMemory";
+import {isSeasonPin,type SeasonPin} from "@/lib/season-memory";
+import type {ReplayRegion} from "@/lib/bed-replay";
 import type { VaultPlant } from "@/components/PlantVault";
 import { plantChoices, resolvePlantCategory } from "@/lib/plant-picker";
 import { CompanionPlanting, CompanionBedCheck } from "@/components/CompanionPlanting";
@@ -21,22 +25,34 @@ import {
 export default function SpacePanel({
   space,
   vault = [],
+  gardenYear,
+  springFrost,
+  fallFrost,
+  replayRegion,
+  userId,
   busy,
   initialSpacing,
   initialCrop,
   onClose,
   onEdit,
   onSave,
+  onSavePins,
 }: {
   space: Space;
   vault?: VaultPlant[];
   gardenName?: string;
+  gardenYear?: number;
+  springFrost?: string | null;
+  fallFrost?: string | null;
+  replayRegion?: ReplayRegion;
+  userId: string;
   busy: boolean;
   initialSpacing?: number;
   initialCrop?: string;
   onClose: () => void;
   onEdit: () => void;
   onSave: (details: SpaceDetails) => Promise<boolean>;
+  onSavePins: (pins: SeasonPin[]) => Promise<boolean>;
 }) {
   const summary = spaceSummary(space),
     details = summary.details;
@@ -53,6 +69,8 @@ export default function SpacePanel({
   const [message, setMessage] = useState("");
   const [panel,setPanel]=useState("plants");
   const [removing, setRemoving] = useState<string | null>(null);
+  const year=gardenYear ?? Number(localDate().slice(0,4));
+  const pins=Array.isArray(details.seasonPins)?details.seasonPins.filter(isSeasonPin):[];
   const editedPlant = details.plants.find((p) => p.id === plantEditor);
   // The guidance and saved record use the same category after a custom rename.
   const guidanceCategory = resolvePlantCategory(plantName, selected, editedPlant);
@@ -86,6 +104,8 @@ export default function SpacePanel({
       quantity,
       spacing,
       planted: String(f.get("planted") || ""),
+      ...(f.get("seasonYear")==="on" ? {seasonYear:year} : {}),
+      ...(f.get("cleared") ? {cleared:String(f.get("cleared"))} : {}),
       status: String(f.get("status")) as Plant["status"],
     };
     const saved = await onSave({
@@ -157,7 +177,10 @@ export default function SpacePanel({
         </p>
       )}
 
-      <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button></div>
+      <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>setPanel("replay")}>Bed Replay</button></div>
+      {panel==="replay" && <BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion}
+        memory={month=><SeasonMemory bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
+          context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins}/>}/>}
       <section hidden={panel!=="plants"} className="space-plants-panel mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="seasonal-heading text-xl font-bold">Plants</h3>
@@ -340,6 +363,8 @@ export default function SpacePanel({
                   </select>
                 </label>
               </div>
+              {(/\bgarlic\b/i.test(plantName)||/\bmusic\b/i.test(plantName))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" name="seasonYear" defaultChecked={editedPlant?.seasonYear===year}/> Prior fall garlic belongs to the {year} season</label>}
+              <Field name="cleared" label="Date this spot was cleared (optional)" value={editedPlant?.cleared ?? ""} type="date" />
               <CompanionBedCheck plants={details.plants} candidate={plantName} excludeId={editedPlant?.id} candidateStatus={plantStatus} />
               {plantName.trim() && <details><summary className="seasonal-link cursor-pointer text-sm">See companion guide for {plantName}</summary><CompanionPlanting name={plantName} /></details>}
               <div className="flex flex-wrap gap-3">
