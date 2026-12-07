@@ -29,7 +29,7 @@ try{
   await lookup.getByRole('button',{name:'Show local planting ideas',exact:true}).click();
   await page.getByRole('button',{name:'Change growing location: Plainfield, IL · Zone 5b',exact:true}).waitFor();
   assert.equal(lookups,1);
-  const harvest=page.getByRole('link',{name:/Browse Harvest & Bloom/});
+  const harvest=page.getByRole('link',{name:/How long until harvest or bloom\?/});
   await harvest.click();
   await page.getByRole('searchbox',{name:'Search by plant or variety'}).fill('Amish Paste');
   await page.getByText(/80.?85 days/).waitFor();

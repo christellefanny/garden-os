@@ -106,7 +106,7 @@ export default function BeginnerGuideArticle({ guide, userId, mode, identityMess
     {finalGuide && userId === 'guest' && <aside id="beginner-plant-options" hidden={!showPlantOptions} className="learning-note" role="status">
       <p>Plant Vault holds your personal plant collection and is available when you sign in. You can browse vegetables, herbs, and flowers without an account.</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        <Link className={`seasonal-outline ${linkStyle}`} href="/harvest-bloom">Browse Harvest &amp; Bloom</Link>
+        <Link className={`seasonal-outline ${linkStyle}`} href="/harvest-bloom">How long until harvest or bloom?</Link>
         <Link className={`seasonal-outline ${linkStyle}`} href="/flower-corner">Explore Flower Corner</Link>
       </div>
     </aside>}

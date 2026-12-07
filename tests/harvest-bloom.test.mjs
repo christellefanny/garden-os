@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { plantTimingRows, timingSearch, timingForSavedPlant } from '../lib/harvest-bloom.ts';
+import { plantTimingRows, timingSearch, timingForSavedPlant, timingDateInput, timingDateEstimate } from '../lib/harvest-bloom.ts';
 import { flowerCornerProfiles } from '../lib/flower-corner-library.ts';
 import { BEGINNER_PLANTS } from '../lib/beginner-plants.ts';
 import { plantingCrops } from '../lib/planting-now.ts';
@@ -37,4 +37,30 @@ test('mature illustrations use reviewed tiles, not generic foliage',()=>{
     assert.ok(plantTimingRows.find(row=>row.id===id)?.art?.sprite, id);
   }
   assert.equal(plantTimingRows.find(row=>row.id==='german-chamomile').art,undefined);
+});
+
+test('category and starting-method filters use each plant’s own identity',()=>{
+  const find = (q, category, method) => timingSearch(q, {category, method}).map(row=>row.id);
+  assert.deepEqual(find('German chamomile','Herbs','Direct Sow'),['german-chamomile']);
+  assert.deepEqual(find('German chamomile','Flowers','Direct Sow'),[]);
+  assert.deepEqual(find('Amish Paste','Vegetables','Start Indoors'),['amish-paste']);
+  assert.deepEqual(find('Amish Paste','Vegetables','Direct Sow'),[]);
+  assert.deepEqual(find('Zinnia','Flowers','Direct Sow'),['zinnias']);
+  assert.deepEqual(find('Zinnia','Flowers','Start Indoors'),['zinnias']);
+  assert.deepEqual(find('Japanese Painted Fern','Flowers','Direct Sow'),[]);
+  assert.deepEqual(find('Garlic','Vegetables','Direct Sow'),[]);
+});
+
+test('date estimates start at the explicit timing event, never at frost or the filter method',()=>{
+  const tomato = timingSearch('Amish Paste', {method:'Start Indoors'})[0];
+  const zinnia = timingSearch('Zinnia', {method:'Start Indoors'})[0];
+  assert.equal(timingDateInput(tomato).label,'Outdoor transplant date');
+  assert.equal(timingDateInput(zinnia).label,'Outdoor sowing date');
+  assert.equal(timingDateEstimate(tomato,'2027-05-29'),'Aug 17, 2027 – Aug 22, 2027');
+  assert.equal(timingDateEstimate(zinnia,'2027-05-29'),'Jul 24, 2027 – Aug 21, 2027');
+  assert.equal(timingDateEstimate(tomato,''),undefined);
+  assert.equal(timingDateEstimate(tomato,'2027-02-29'),undefined);
+  assert.equal(timingDateEstimate(tomato,'2028-02-29'),'May 19, 2028 – May 24, 2028');
+  assert.equal(timingDateEstimate(timingSearch('lisianthus')[0],'2027-01-31'),'Jun 30, 2027');
+  assert.equal(timingDateEstimate(timingSearch('Alaska Shasta daisy')[0],'2027-05-29'),undefined);
 });

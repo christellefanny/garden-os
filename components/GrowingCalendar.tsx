@@ -74,6 +74,18 @@ export default function GrowingCalendar({
     null,
   );
   const headingRef = useRef<HTMLElement>(null);
+  const planningRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#calendar-frost-planning") return;
+    const frame = requestAnimationFrame(() => {
+      const planning = planningRef.current;
+      if (!planning) return;
+      planning.open = true;
+      planning.querySelector("summary")?.focus({ preventScroll: true });
+      planning.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const checklistRef = useRef<HTMLDetailsElement>(null);
   const [showAllWeek, setShowAllWeek] = useState(false);
   const [weeklyMessage, setWeeklyMessage] = useState("");
@@ -384,7 +396,7 @@ export default function GrowingCalendar({
         <p className="seasonal-muted mt-3 text-xs">{userId === "guest" ? "Saved only in this browser. Use Save to an account above to keep it across devices." : "Your tasks use your account’s existing synchronization."}</p>
       </section>}
 
-      <details className="calendar-planning">
+      <details className="calendar-planning" id="calendar-frost-planning" ref={planningRef}>
         <summary className="calendar-disclosure-summary">
           <span className="calendar-disclosure-summary-content">
             <span className="calendar-disclosure-label">Planning overview & frost dates</span>

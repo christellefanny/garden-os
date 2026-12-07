@@ -23,7 +23,7 @@ try{
     });
     await page.addInitScript(() => localStorage.setItem('garden-os-season', 'spring'));
     await page.goto(host+'/harvest-bloom');
-    await page.getByRole('heading',{name:'Harvest & bloom'}).waitFor();
+    await page.getByRole('heading',{name:'Harvest & Bloom Guide'}).waitFor();
     const contact=page.getByRole('link',{name:'Contact Us',exact:true});
     assert.equal(await contact.getAttribute('href'),'/contact');
     const button=page.getByRole('button',{name:'Ask Sage',exact:true});
