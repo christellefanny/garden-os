@@ -3,9 +3,12 @@ import { flowerCornerArt } from './flower-corner-art.ts';
 import { libraryDesignPlants, type DesignPlant } from './layout-plant-catalog.ts';
 import { getVaultBotanicalArt } from './vault-botanical-art.ts';
 
+export type PlantTimingCategory = 'Vegetables' | 'Flowers' | 'Herbs' | 'Other';
+export type PlantTimingMethod = 'Direct Sow' | 'Start Indoors';
 type Art = Pick<DesignPlant, 'src' | 'sprite'>;
 export type PlantTiming = {
   id: string;
+  category: PlantTimingCategory;
   name: string;
   event: string;
   start: string;
@@ -28,7 +31,7 @@ function vaultArt(name: string, variety = ''): Art | undefined {
   return a ? { src: a.src, sprite: { column: a.column, row: a.row, columns: a.columns } } : undefined;
 }
 function crop(id: string, name: string, duration: string, start: string, artId = id, source = mn, aliases: string[] = []): PlantTiming {
-  return { id, name, event: 'First harvest', duration, start, source, aliases, art: catalogArt.get(artId) };
+  return { id, name, category: id === 'basil' ? 'Herbs' : ['watermelon','day-neutral-strawberry'].includes(id) ? 'Other' : 'Vegetables', event: 'First harvest', duration, start, source, aliases, art: catalogArt.get(artId) };
 }
 const crops: PlantTiming[] = [
   { ...crop('amish-paste', 'Amish Paste tomato', '80–85 days', transplant, 'tomato', botanical('amish-paste-pole-tomato-seeds'), ['tomato amish paste', 'amish paste pole tomato']), art: vaultArt('Tomato','Amish Paste') || catalogArt.get('tomato') },
@@ -63,7 +66,7 @@ const crops: PlantTiming[] = [
 ];
 
 const daisy: PlantTiming = {
-  id:'alaska-shasta-daisy', name:'Alaska Shasta daisy', event:'Bloom season', duration:'Summer',
+  id:'alaska-shasta-daisy', category:'Flowers', name:'Alaska Shasta daisy', event:'Bloom season', duration:'Summer',
   start:'First-year bloom isn’t guaranteed', aliases:['shasta daisy alaska','shasta daisy','shasta daisies'], source: botanical('alaska-shasta-daisy-seeds'),
 };
 type Label = [event: string, start: string, duration: string];
@@ -96,7 +99,7 @@ function timingFromFlower(p: FlowerCornerProfile): PlantTiming {
   const [event,start,duration] = flowerTiming[p.id] || [p.kind === 'foliage' ? 'Seasonal interest' : 'First bloom', 'See growing notes for this plant', unknown];
   const matchingArt = catalogArt.get(p.id);
   return {
-    id:p.id, name:p.id === 'zinnias' ? 'Zinnia' : p.name, event, start, duration,
+    id:p.id, category:'Flowers', name:p.id === 'zinnias' ? 'Zinnia' : p.name, event, start, duration,
     aliases:[p.name,p.botanical,p.artName || '',...(p.id === 'zinnias' ? ['compact zinnia'] : p.id === 'nasturtium' ? ['bush nasturtium'] : [])],
     source:p.id === 'zinnias' ? {title:'Clemson Extension',url:'https://hgic.clemson.edu/factsheet/how-to-grow-zinnias-the-best-varieties-care-tips/'} : undefined,
     art:matchingArt?.src ? matchingArt : flowerCornerArt[p.id] || vaultArt(p.artName || p.name,p.artVariety),
@@ -107,22 +110,22 @@ const flowers = flowerCornerProfiles.map(timingFromFlower);
 const flowerById = new Map(flowers.map(p=>[p.id,p]));
 export function timingForFlower(id: string) { return flowerById.get(id); }
 const extras: PlantTiming[] = [
-  {id:'pepper',name:'Peppers',event:'First harvest',start:'Check the pepper type and variety',duration:unknown,aliases:['pepper'],art:catalogArt.get('bell-pepper')},
+  {id:'pepper',category:'Vegetables',name:'Peppers',event:'First harvest',start:'Check the pepper type and variety',duration:unknown,aliases:['pepper'],art:catalogArt.get('bell-pepper')},
   daisy,
-  {id:'french-marigold',name:'French marigold',event:'First bloom',start:'From sowing; check the variety’s packet',duration:'About 6–8 weeks',art:vaultArt('French Marigold'),source:{title:'University of Vermont Extension',url:'https://www.uvm.edu/~entlab/Greenhouse%20IPM/Workshops/2020/DIY%20Guardian%20Plants%20Instructions%20UVM.pdf'}},
-  {id:'cape-marigold',name:'Cape Marigold African daisy',event:'Bloom conditions',start:'No fixed day count from sowing',duration:'Best in mild weather',aliases:['african daisy cape marigold','cape marigold'],source:botanical('cape-marigold-african-daisy-seeds')},
-  {id:'kilimanjaro',name:'Kilimanjaro White African marigold',event:'Bloom season',start:'No fixed day count from sowing',duration:'Summer to frost',aliases:['african marigold kilimanjaro white','kilimanjaro white'],source:botanical('kilimanjaro-white-african-marigold')},
-  {id:'garden-party-blend',name:'Garden Party Blend petunia',event:'Bloom season',start:'No fixed day count from sowing',duration:'Spring to frost',aliases:['petunia garden party blend'],source:botanical('garden-party-blend-petunia-seeds')},
-  {id:'incredible-swirl',name:'Incredible! Swirl coreopsis',event:'Bloom season',start:'No fixed day count from sowing',duration:'Summer to frost',aliases:['coreopsis incredible swirl'],source:botanical('incredible-swirl-coreopsis-seeds')},
-  {id:'miss-jekyll',name:'Miss Jekyll Blend love-in-a-mist',event:'Bloom season',start:'No fixed day count from sowing',duration:'Spring',aliases:['love-in-a-mist miss jekyll blend','love in a mist'],source:botanical('miss-jekyll-blend-love-in-a-mist-seeds'),art:flowers.find(p=>p.id==='nigella')?.art},
-  {id:'german-chamomile',name:'German chamomile',event:'First flower harvest',start:'Pick after flowers open',duration:unknown,aliases:['chamomile german','chamomile'],source:botanical('german-chamomile-seeds')},
+  {id:'french-marigold',category:'Flowers',name:'French marigold',event:'First bloom',start:'From sowing; check the variety’s packet',duration:'About 6–8 weeks',art:vaultArt('French Marigold'),source:{title:'University of Vermont Extension',url:'https://www.uvm.edu/~entlab/Greenhouse%20IPM/Workshops/2020/DIY%20Guardian%20Plants%20Instructions%20UVM.pdf'}},
+  {id:'cape-marigold',category:'Flowers',name:'Cape Marigold African daisy',event:'Bloom conditions',start:'No fixed day count from sowing',duration:'Best in mild weather',aliases:['african daisy cape marigold','cape marigold'],source:botanical('cape-marigold-african-daisy-seeds')},
+  {id:'kilimanjaro',category:'Flowers',name:'Kilimanjaro White African marigold',event:'Bloom season',start:'No fixed day count from sowing',duration:'Summer to frost',aliases:['african marigold kilimanjaro white','kilimanjaro white'],source:botanical('kilimanjaro-white-african-marigold')},
+  {id:'garden-party-blend',category:'Flowers',name:'Garden Party Blend petunia',event:'Bloom season',start:'No fixed day count from sowing',duration:'Spring to frost',aliases:['petunia garden party blend'],source:botanical('garden-party-blend-petunia-seeds')},
+  {id:'incredible-swirl',category:'Flowers',name:'Incredible! Swirl coreopsis',event:'Bloom season',start:'No fixed day count from sowing',duration:'Summer to frost',aliases:['coreopsis incredible swirl'],source:botanical('incredible-swirl-coreopsis-seeds')},
+  {id:'miss-jekyll',category:'Flowers',name:'Miss Jekyll Blend love-in-a-mist',event:'Bloom season',start:'No fixed day count from sowing',duration:'Spring',aliases:['love-in-a-mist miss jekyll blend','love in a mist'],source:botanical('miss-jekyll-blend-love-in-a-mist-seeds'),art:flowers.find(p=>p.id==='nigella')?.art},
+  {id:'german-chamomile',category:'Herbs',name:'German chamomile',event:'First flower harvest',start:'Pick after flowers open',duration:unknown,aliases:['chamomile german','chamomile'],source:botanical('german-chamomile-seeds')},
 ];
 export const normalizePlantTimingName = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const names = (r: PlantTiming) => [r.name,...r.aliases || []].map(normalizePlantTimingName);
 const known = [...crops,...flowers,...extras];
 const knownNames = new Set(known.flatMap(names));
 const fallback = libraryDesignPlants.filter(p => !known.some(x=> x.id === p.libraryId) && !knownNames.has(normalizePlantTimingName(p.name))).map(p => ({
-  id:'catalog-' + p.id, name:p.name, event:p.group==='Vegetables' ? 'First harvest' : 'First bloom',
+  id:'catalog-' + p.id, category:p.group, name:p.name, event:p.group==='Vegetables' ? 'First harvest' : 'First bloom',
   start:'Check the specific variety’s label', duration:unknown, art:p,
 } satisfies PlantTiming));
 const featured = ['amish-paste','zinnias','bush-beans','full-size-carrots','alaska-shasta-daisy'];
@@ -145,9 +148,75 @@ export const plantTimingRows: PlantTiming[] = [...known,...fallback].map(r => {
   return art ? {...r,art} : r;
 }).sort((a,b)=>rank(a.id)-rank(b.id) || a.name.localeCompare(b.name));
 const exactTiming = new Map(plantTimingRows.flatMap(r=>names(r).filter(Boolean).map(n=>[n,r] as const)));
-export function timingSearch(query: string) {
+// Methods describe how the plant can be started; they do not change the
+// event that the displayed duration is counted from. Review alongside the
+// linked crop guidance, Flower Corner profiles, or named seed packet.
+const bothMethods = new Set([
+  'zinnias', 'alyssum', 'cosmos', 'marigolds', 'snapdragons', 'calendula', 'sunflowers', 'rudbeckia',
+  'strawflower', 'gomphrena', 'celosia', 'amaranth', 'nigella', 'scabiosa', 'ammi-majus', 'bupleurum',
+  'orlaya', 'bells-of-ireland', 'larkspur', 'bachelors-buttons', 'sweet-peas', 'nasturtium',
+  'rudbeckia-sahara', 'china-asters', 'coleus', 'cucumber', 'zucchini', 'winter-squash', 'watermelon',
+  'lettuce', 'basil', 'french-marigold', 'cape-marigold', 'kilimanjaro', 'incredible-swirl',
+  'alaska-shasta-daisy', 'german-chamomile',
+]);
+const indoorStarts = new Set([
+  'amish-paste', 'roma', 'tomato', 'cherry-tomato', 'pepper', 'bell-pepper', 'tomatillo',
+  'broccoli', 'cabbage', 'cauliflower', 'collards', 'eggplant', 'kale', 'onion',
+  'catalog-habanero-pepper', 'catalog-scotch-bonnet-pepper', 'catalog-serrano-pepper',
+  'dahlias', 'lisianthus', 'statice', 'chantilly-snapdragons', 'pansies', 'garden-party-blend',
+]);
+const directStarts = new Set(['miss-jekyll', 'catalog-corn', 'catalog-spinach', 'catalog-swiss-chard', 'catalog-okra']);
+function matchesMethod(row: PlantTiming, method: PlantTimingMethod) {
+  return bothMethods.has(row.id) || (method === 'Direct Sow'
+    ? row.start === sow || directStarts.has(row.id)
+    : indoorStarts.has(row.id));
+}
+export function timingSearch(query: string, {category, method}: {category?: PlantTimingCategory; method?: PlantTimingMethod} = {}) {
   const terms = normalizePlantTimingName(query).split(' ').filter(Boolean);
-  return plantTimingRows.filter(r => terms.every(t=>names(r).join(' ').includes(t)));
+  return plantTimingRows.filter(r =>
+    (!category || category === r.category) && (!method || matchesMethod(r, method)) &&
+    terms.every(t=>names(r).join(' ').includes(t)));
+}
+
+const dateLabels: Record<string, string> = {
+  [sow]: 'Outdoor sowing date',
+  [transplant]: 'Outdoor transplant date',
+  'From sowing': 'Sowing date',
+  'From seed': 'Sowing date',
+  'From sowing; check the variety’s packet': 'Sowing date',
+  'From planting seed potatoes': 'Seed potato planting date',
+};
+export function timingDateInput(row: PlantTiming) {
+  const label = dateLabels[row.start];
+  const duration = row.duration.match(/^(?:About )?(\d+)(?:–(\d+))? (days?|weeks?|months?)$/i);
+  if (!label || !duration) return;
+  const low = Number(duration[1]);
+  const high = Number(duration[2] ?? duration[1]);
+  const unit = duration[3].toLowerCase();
+  return {label, low, high, unit};
+}
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  month:'short', day:'numeric', year:'numeric', timeZone:'UTC',
+});
+export function timingDateEstimate(row: PlantTiming, date: string) {
+  const timing = timingDateInput(row);
+  if (!timing || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const start = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0,10) !== date) return;
+  function add(amount: number, unit: string) {
+    const result = new Date(start);
+    if (unit.startsWith('month')) {
+      const day = result.getUTCDate();
+      // Clamp end-of-month dates rather than letting excess days overflow.
+      result.setUTCMonth(result.getUTCMonth() + amount + 1, 0);
+      result.setUTCDate(Math.min(day, result.getUTCDate()));
+    } else {
+      result.setUTCDate(result.getUTCDate() + amount * (unit.startsWith('week') ? 7 : 1));
+    }
+    return dateFormat.format(result);
+  }
+  const first = add(timing.low, timing.unit);
+  return timing.low === timing.high ? first : first + ' – ' + add(timing.high, timing.unit);
 }
 export function timingForSavedPlant(plant: {name:string; variety:string; category:string}): Pick<PlantTiming,'event'|'start'|'duration'> {
   const {name,variety,category} = plant;

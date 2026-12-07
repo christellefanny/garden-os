@@ -1,0 +1,13 @@
+.workspace {padding-bottom:4rem}
+.context {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px 16px;padding:0 0 8px;border-bottom:1px solid var(--border)}
+.crumbs {display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--primary);font-size:.875rem}
+.crumbs a,.edit {text-decoration:underline;text-underline-offset:.18em}
+.location {display:inline-flex;align-items:center;min-height:44px;max-width:100%;gap:7px;padding:7px 10px;border:1px solid var(--border);border-radius:11px;background:var(--primary-soft);color:var(--foreground);text-align:left}
+.location:focus-visible {outline:2px solid var(--primary);outline-offset:3px}
+.location svg {flex:none;color:var(--primary)}
+.locationText {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;min-width:0}
+.locationText strong {font-size:.84rem;overflow-wrap:anywhere}
+.locationText small,.edit {font-size:.78rem}
+.edit {margin-left:5px;color:var(--primary)}
+@media(max-width:520px){.context{align-items:stretch}.location{width:100%}.edit{margin-left:auto}}
+.workspace :global(.sidebar-mobile-plants[aria-current="page"]) {background:#fff8eb;color:var(--atelier-dark);font-weight:650}

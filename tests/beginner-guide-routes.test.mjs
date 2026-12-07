@@ -230,7 +230,7 @@ test('guest Explore Plants expands an inline explanation and public option, with
   const html = renderToStaticMarkup(tree);
   assert.match(html, /Plant Vault holds your personal plant collection and is available when you sign in/);
   assert.match(html, /href="\/flower-corner"[^>]*>Explore Flower Corner/);
-  assert.match(html, /href="\/harvest-bloom"[^>]*>Browse Harvest &amp; Bloom/);
+  assert.match(html, /href="\/harvest-bloom"[^>]*>How long until harvest or bloom\?/);
   assert.doesNotMatch(html, /view=plant-vault|role="dialog"|href="[^\"]*(?:signin|signup)/);
   explore.props.onClick(); assert.equal(expanded, false);
   const pending = Article({ ...props, userId: null });

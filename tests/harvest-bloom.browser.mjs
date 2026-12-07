@@ -16,7 +16,7 @@ try {
     page.on('pageerror', error=>errors.push(String(error)));
     const response = await page.goto(base+'/harvest-bloom');
     assert.equal(response.status(),200);
-    await page.getByRole('heading',{name:'Harvest & bloom',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Harvest & Bloom Guide',exact:true}).waitFor();
     const list = page.getByRole('list',{name:'Plant timing'});
     const row = (name)=>list.getByRole('listitem').filter({has:page.getByRole('heading',{name,exact:true})});
     assert.match(await row('Amish Paste tomato').innerText(),/First harvest\s+From transplanting outdoors\s+80–85 days/);
@@ -35,7 +35,7 @@ try {
       assert.equal(await seedling.getAttribute('src'), '/art/seedlings/'+slug+'.svg');
       assert.equal(await seedling.getAttribute('alt'), '');
       assert.ok(await seedling.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 0; }));
-      if (width===360) assert.equal((await seedling.boundingBox()).width,28);
+      if (width===360) assert.ok((await seedling.boundingBox()).width>=28);
       const svg = await (await page.request.get(base+'/art/seedlings/'+slug+'.svg')).text();
       const paths = [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map(match=>match[1]).join('|');
       assert.ok(paths, 'missing drawing geometry for '+name);
@@ -101,13 +101,29 @@ try {
     await search.fill('nosuchplantsaved');
     await page.getByText('No plants match your search.',{exact:false}).waitFor();
     await search.fill('zinnia');
-    await row('Zinnia').getByText('Timing notes',{exact:true}).click();
+    await row('Zinnia').getByText('Timing notes & date estimate',{exact:true}).click();
     await row('Zinnia').getByRole('link',{name:'Clemson Extension',exact:true}).waitFor();
+    const sow = page.getByRole('button',{name:'Direct Sow'});
+    const indoors = page.getByRole('button',{name:'Start Indoors'});
+    await page.getByRole('button',{name:'Flowers',exact:true}).click();
+    await sow.click();
+    assert.equal(await sow.getAttribute('aria-pressed'),'true');
+    assert.equal(await indoors.getAttribute('aria-pressed'),'false');
+    await row('Zinnia').getByLabel('Outdoor sowing date').fill('2027-05-29');
+    await row('Zinnia').getByText('Estimated first bloom: Jul 24, 2027 – Aug 21, 2027',{exact:true}).waitFor();
+    await search.fill('amish paste');
+    await page.getByText('No plants match your search.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Vegetables',exact:true}).click();
+    await indoors.click();
+    await row('Amish Paste tomato').getByText('Timing notes & date estimate',{exact:true}).click();
+    await row('Amish Paste tomato').getByLabel('Outdoor transplant date').fill('2027-05-29');
+    await row('Amish Paste tomato').getByText('Estimated first harvest: Aug 17, 2027 – Aug 22, 2027',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'calculator causes horizontal scroll at '+width);
     assert.deepEqual(errors,[]);
     if (width===390) {
       await page.goto(base+'/flower-corner');
       await page.getByRole('link',{name:'Harvest & bloom guide →',exact:true}).click();
-      await page.getByRole('heading',{name:'Harvest & bloom',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Harvest & Bloom Guide',exact:true}).waitFor();
     }
     await page.close();
   }

@@ -2568,3 +2568,30 @@ html[data-season] {--background:#f8f6f0;--surface:#fffdf8;--surface-alt:#f1eee5;
   .modern-topbar button.modern-location {display:inline-flex;grid-column:1 / -1;grid-row:2;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;}
   .modern-topbar .modern-account {grid-column:-2 / -1;grid-row:1;}
 }
+
+/* Keep the home guest status controls out of the floating Sage launcher’s
+   lane, including while scrolling the rows past the bottom of the viewport. */
+body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) {
+  --guest-sage-lane: calc(8.75rem + max(24px, env(safe-area-inset-right, 0px)));
+}
+body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) > :is(.guest-storage-notice, .modern-topbar) {
+  margin-inline-end: var(--guest-sage-lane);
+}
+body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) .modern-location {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) .modern-topbar.modern-topbar-no-search {
+    grid-template-columns: minmax(0, max-content) 37px;
+    justify-content: start;
+  }
+  body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) .modern-theme select {
+    min-width: 0;
+  }
+}
+@media (max-width: 700px) {
+  body:has([data-sage-launcher]) .home-workspace-tools:has(.guest-storage-notice) {
+    --guest-sage-lane: calc(8rem + max(16px, env(safe-area-inset-right, 0px)));
+  }
+}

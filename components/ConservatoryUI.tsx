@@ -81,24 +81,29 @@ export function ConservatoryNavigation({
   navigate,
   onSignOut,
   guest = false,
+  guideActive = false,
+  hideAccountExit = false,
 }: {
   page: Destination;
   navigate: (page: Destination) => void;
   onSignOut: () => void;
   guest?: boolean;
+  guideActive?: boolean;
+  hideAccountExit?: boolean;
 }) {
   const [showMore,setShowMore]=useState(false);
   const moreId=useId();
-  const names=navigationDestinations(guest);
+  const names: Destination[] = navigationDestinations(guest);
+  if (guest && guideActive) names.splice(2,0,"Plant Vault");
   const core=["Dashboard","My Gardens","Plant Vault","Growing Calendar"] as const;
-  const active=sidebarDestination(page);
+  const active=guideActive ? "Plant Vault" : sidebarDestination(page);
   const labels: Partial<Record<Destination,string>>={Dashboard:"Home","Garden Layout":"Plan & Design","Growing Calendar":"Calendar",Journal:"Garden Journal"};
   function navButton(name: Destination, mobile = false) {
     return <button key={name} type="button" aria-current={active===name ? "page" : undefined}
       className={name==="Settings" ? "sidebar-secondary-start" : undefined}
-      onClick={()=>{setShowMore(false);navigate(name);}}>
+      onClick={()=>{setShowMore(false);if(!(guideActive && name==="Plant Vault"))navigate(name);}}>
       <LineIcon name={name} />
-      <span>{mobile && name==="Plant Vault" ? "Plants" : labels[name] || name}</span>
+      <span>{name==="Plant Vault" && (guideActive || mobile) ? mobile ? "Plants" : "Plant Library" : labels[name] || name}</span>
     </button>;
   }
   return (
@@ -111,13 +116,13 @@ export function ConservatoryNavigation({
       <nav aria-label="Garden Atelier navigation" className="sidebar-mobile-nav">
         <div className="sidebar-mobile-core">
           {core.map(name=>guest && name==="Plant Vault"
-            ? <Link key={name} className="sidebar-mobile-plants" href="/harvest-bloom">Plants</Link>
+            ? <Link key={name} className="sidebar-mobile-plants" aria-current={guideActive ? "page" : undefined} href="/harvest-bloom">Plants</Link>
             : navButton(name,true))}
         </div>
         <button type="button" className="sidebar-mobile-more" aria-expanded={showMore} aria-controls={moreId} onClick={()=>setShowMore(open=>!open)}>More</button>
         <div id={moreId} className="sidebar-mobile-secondary" hidden={!showMore}>
           {names.filter(name=>!(core as readonly Destination[]).includes(name)).map(name=>navButton(name,true))}
-          <button type="button" onClick={onSignOut}>{guest ? "Leave guest garden" : "Sign out"}</button>
+          {!hideAccountExit && <button type="button" onClick={onSignOut}>{guest ? "Leave guest garden" : "Sign out"}</button>}
         </div>
       </nav>
       <div className="sidebar-botany" aria-hidden="true">
@@ -128,9 +133,9 @@ export function ConservatoryNavigation({
           grow here.”
         </p>
       </div>
-      <button className="modern-signout" onClick={onSignOut}>
+      {!hideAccountExit && <button className="modern-signout" onClick={onSignOut}>
         {guest ? "Leave guest garden" : "Sign out"}
-      </button>
+      </button>}
     </aside>
   );
 }
@@ -361,7 +366,7 @@ export function ModernDashboard({
       {firstGardenSteps}
       {showPlantingNow && <div className="atelier-planting-lead">
         <GuestPlantingNow locationRequested={locationRequested} onLocationShown={onLocationShown} />
-        {isGuest && <Link href="/harvest-bloom" className="seasonal-link inline-flex min-h-11 items-center px-2 font-semibold">Browse Harvest &amp; Bloom →</Link>}
+        {isGuest && <Link href="/harvest-bloom" className="seasonal-link inline-flex min-h-11 items-center gap-1 px-2 font-semibold">How long until harvest or bloom? <span aria-hidden="true">→</span></Link>}
       </div>}
       {afterLead}
       {emptyGuest && <div className="dashboard-add-task"><AddTaskButton userId={userId} onSaved={setOptions} announceSaved secondary /></div>}

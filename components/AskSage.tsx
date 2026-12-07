@@ -71,7 +71,7 @@ export default function AskSage() {
   }
 
   return <>
-    <button ref={trigger} type="button" className={styles.launcher} onClick={show} aria-haspopup="dialog" aria-expanded={isOpen}>
+    <button ref={trigger} type="button" className={styles.launcher} data-sage-launcher onClick={show} aria-haspopup="dialog" aria-expanded={isOpen}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 20c2-6 6-10 12-13M8 16C2 10 9 4 20 4c0 10-5 14-12 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
       Ask Sage
     </button>
