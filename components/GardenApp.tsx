@@ -8,6 +8,7 @@ import GardenWorkspace from "@/components/GardenWorkspace";
 import GardenHeader from "@/components/GardenHeader";
 import LandingProductPreview from "@/components/LandingProductPreview";
 import GardenIcon from "@/components/ui/GardenIcon";
+import {readTimelineCalendarDraft} from "@/lib/harvest-calendar-draft";
 import { GUEST_ID, readGuest, type GuestData } from "@/lib/guest";
 import { transferGuest } from "@/lib/guest-transfer";
 import { type Garden, type Space } from "@/lib/garden";
@@ -134,7 +135,10 @@ export default function GardenApp() {
         // A signed-out page can still have the previous workspace's URL (for
         // example, after signing out from Settings). Fresh guest entry starts at Home.
         const url = new URL(window.location.href);
+        const timelineDraft = readTimelineCalendarDraft(url.searchParams);
         for (const key of ["view", "garden", "brief"]) url.searchParams.delete(key);
+        if (timelineDraft) url.searchParams.set("view","calendar");
+        else for (const key of ["timelinePlant","timelineStage","timelineDate"]) url.searchParams.delete(key);
         if (url.hash === "#planner-preview") url.hash = "";
         if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
         window.scrollTo({ top: 0, behavior: "instant" });

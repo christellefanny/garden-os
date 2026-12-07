@@ -7,6 +7,7 @@ import ts from 'typescript';
 import React from 'react';
 import * as calendar from '../lib/growing-calendar.ts';
 import * as focus from '../lib/calendar-focus.ts';
+import * as calendarDraft from '../lib/harvest-calendar-draft.ts';
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../components/GrowingCalendar.tsx', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
@@ -21,6 +22,7 @@ function harness(plants = [plant], calendarOptions = saved) {
     react: hooks,
     '@/lib/growing-calendar': { ...calendar, loadCalendarOptions: () => JSON.parse(records.get('garden-os-calendar-guest')) },
     '@/lib/calendar-focus': focus,
+    '@/lib/harvest-calendar-draft': calendarDraft,
     '@/components/InteriorHeader': { default: 'InteriorHeader', InteriorStats: 'InteriorStats', __esModule: true },
   };
   const exports = {};

@@ -2,8 +2,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import HarvestTimelineTrack from '@/components/HarvestTimelineTrack';
 import LayoutPlantArt from '@/components/LayoutPlantArt';
 import { timingDateEstimate, timingDateInput, timingSearch, type PlantTiming, type PlantTimingCategory, type PlantTimingMethod } from '@/lib/harvest-bloom';
+import { plantingTemperatureNote } from '@/lib/harvest-temperature';
 import styles from './HarvestBloom.module.css';
 
 const seedlingArt: Partial<Record<string, string>> = {
@@ -14,8 +16,13 @@ const seedlingArt: Partial<Record<string, string>> = {
   'alaska-shasta-daisy': 'alaska-shasta-daisy',
 };
 
-function ShastaDaisyArt() {
-  return <svg className={styles.stageIcon} aria-hidden="true" viewBox="0 0 64 64"><path d="M31 59c4-17 5-27 2-40" fill="none" stroke="#538051" strokeWidth="2.6"/><path d="M33 49C19 51 9 41 7 33c11 1 22 3 26 16Zm2-8c10 1 19-6 22-15-11 1-18 5-22 15Z" fill="#78a462"/><g fill="#f6e5c2" stroke="#9c754d" strokeWidth="0.75">{[0,60,120,180,240,300].map(a=><ellipse key={a} cx="33" cy="11" rx="4.8" ry="8" transform={`rotate(${a} 33 20)`}/>)}</g><circle cx="33" cy="20" r="6.8" fill="#ce9c55"/></svg>;
+function TemperatureNote({id}: {id:string}) {
+  const note = plantingTemperatureNote(id);
+  if (!note) return null;
+  return <a href={note.url} className={styles.temperatureNote} title={note.source}>
+    <svg aria-hidden="true" width="11" height="15" viewBox="0 0 12 16" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M4 9V3a2 2 0 1 1 4 0v6a3.3 3.3 0 1 1-4 0Z"/><path d="M6 5v6" strokeLinecap="round"/><circle cx="6" cy="12" r=".85" fill="currentColor"/></svg>
+    <span>{note.label}</span>
+  </a>;
 }
 
 const categories = ['All', 'Vegetables', 'Flowers', 'Herbs'] as const;
@@ -30,7 +37,7 @@ function TimingDate({row, date, onChange}: {row: PlantTiming; date: string; onCh
   </div>;
 }
 
-export default function HarvestBloom({workspaceHeader}: {workspaceHeader?: ReactNode} = {}) {
+export default function HarvestBloom({workspaceHeader, frost}: {workspaceHeader?: ReactNode; frost?:string|null} = {}) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<PlantTimingCategory>();
   const [method, setMethod] = useState<PlantTimingMethod>();
@@ -39,8 +46,12 @@ export default function HarvestBloom({workspaceHeader}: {workspaceHeader?: React
   const Container = workspaceHeader ? 'section' : 'main';
   return <Container className={styles.page} data-workspace={workspaceHeader ? '' : undefined}>
     {workspaceHeader ?? <header className={styles.header}><Link href="/">Garden Atelier</Link><Link href="/?view=beginners-guide">Beginner’s Guide</Link></header>}
-    <h1>Harvest &amp; Bloom Guide</h1>
-    <p className={styles.intro}>Use your local frost date to help plan when to plant. Count from your actual or planned sowing or transplant date to estimate harvest or bloom.</p>
+    <h1>Harvest and Bloom Timeline</h1>
+    <p className={styles.intro}>See when to start and when to expect your first harvest or bloom. Enter a planting date for a calendar estimate.</p>
+    <aside className={styles.frostNote} aria-label="Before transplanting">
+      <span aria-hidden="true">ⓘ</span>
+      <p><strong>The last frost date is a planning estimate.</strong> It can still be too cold to transplant warm-season plants after that date. Check the forecast, nighttime lows, and soil temperature for your plant before moving it outdoors. <a href="https://extension.illinois.edu/gardening/when-plant">Planting guidance</a></p>
+    </aside>
     <div className={styles.controls}>
       <label className={styles.search}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.9"/><path d="m15 15 5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"/></svg>
@@ -59,14 +70,15 @@ export default function HarvestBloom({workspaceHeader}: {workspaceHeader?: React
     <p role="status" className={styles.srOnly}>{rows.length} {rows.length === 1 ? 'plant' : 'plants'}</p>
     {rows.length ? <ul className={styles.list} aria-label="Plant timing">{rows.map(r=><li key={r.id} className={styles.row}>
       <div className={styles.seed} aria-hidden="true">{seedlingArt[r.id] && <Image
-        src={`/art/seedlings/${seedlingArt[r.id]}.svg`} alt="" className={styles.stageIcon} width={64} height={64} unoptimized
+        src={`/art/harvest-watercolor/${seedlingArt[r.id]}.webp`} alt="" className={styles.stageIcon} width={64} height={64} unoptimized
       />}</div>
-      <div className={styles.copy}><h2>{r.href ? <Link href={r.href}>{r.name}</Link> : r.name}</h2><p><strong>{r.event}</strong><span>{r.start}</span></p></div>
+      <div className={styles.copy}><h2>{r.href ? <Link href={r.href}>{r.name}</Link> : r.name}</h2><p><strong>{r.event}</strong><span>{r.start}</span></p><TemperatureNote id={r.id} /></div>
       <div className={styles.reward}>
         {r.art?.src ? <span className={styles.mature} aria-hidden="true" data-mature-art><LayoutPlantArt plant={{name:r.name,...r.art}} size="100%"/></span>
-          : r.id === 'alaska-shasta-daisy' ? <span className={styles.mature} aria-hidden="true" data-mature-art><ShastaDaisyArt /></span> : null}
+          : r.id === 'alaska-shasta-daisy' ? <span className={styles.mature} aria-hidden="true" data-mature-art><Image src="/art/harvest-watercolor/alaska-shasta-daisy-bloom.webp" alt="" className={styles.stageIcon} width={64} height={64} unoptimized /></span> : null}
         <span className={styles.duration}>{r.duration}</span>
       </div>
+      <HarvestTimelineTrack row={r} date={dates[r.id] ?? ''} frost={frost} />
       {(r.details || r.source || timingDateInput(r)) && <details className={styles.notes}>
         <summary>{timingDateInput(r) ? 'Timing notes & date estimate' : 'Timing notes'}</summary>
         <TimingDate row={r} date={dates[r.id] ?? ''} onChange={value=>setDates(current=>({...current,[r.id]:value}))} />
