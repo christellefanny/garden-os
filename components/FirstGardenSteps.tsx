@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import AddTaskButton from "@/components/AddTaskButton";
 import { loadCalendarOptions } from "@/lib/growing-calendar";
+import { savedCalendarTaskIds } from "@/lib/calendar-focus";
 import type { Garden } from "@/lib/garden";
 import styles from "./FirstGardenSteps.module.css";
 
@@ -15,9 +16,9 @@ export default function FirstGardenSteps({ userId, garden, hasPlants, hasSpaces,
   onPlant: () => void;
   onCalendar: () => void;
 }) {
-  const [hasTask, setHasTask] = useState(() => Boolean(loadCalendarOptions(userId).reminders?.length));
+  const [hasTask, setHasTask] = useState(() => savedCalendarTaskIds(loadCalendarOptions(userId)).size > 0);
   useEffect(() => {
-    const refresh = () => setHasTask(Boolean(loadCalendarOptions(userId).reminders?.length));
+    const refresh = () => setHasTask(savedCalendarTaskIds(loadCalendarOptions(userId)).size > 0);
     window.addEventListener("garden-os-data-change", refresh);
     return () => window.removeEventListener("garden-os-data-change", refresh);
   }, [userId]);

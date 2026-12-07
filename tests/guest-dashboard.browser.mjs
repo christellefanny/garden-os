@@ -53,6 +53,7 @@ try {
   await guestNotice.getByRole('button', { name: 'Save to an account', exact: true }).waitFor();
   await button('Continue as guest').click();
   await heading('What to Plant Now').waitFor();
+  assert.equal(await page.getByRole('link', { name: /Browse Harvest & Bloom/ }).getAttribute('href'), '/harvest-bloom');
   await button('Find my growing zone').waitFor();
   const order = await page.evaluate(() => [...document.querySelector('.modern-dashboard').children].slice(0, 3).map(element => ({ className: element.className, label: element.getAttribute('aria-label') })));
   assert.match(order[0].className, /atelier-welcome-banner/);

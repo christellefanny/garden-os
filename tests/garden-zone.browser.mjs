@@ -6,6 +6,17 @@ import assert from "node:assert/strict";
 const fixture = spawn(process.execPath, ["tests/fixtures/supabase.mjs"], { stdio: "ignore" });
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3043"], { stdio: "ignore" });
 let browser;
+const climate={version:1,zip:"60544",place:"Plainfield, IL",zone:"6a",timezone:"America/Chicago",lastSpringFrost:"05-02",firstFallFrost:"10-08",meanHigh:Array(12).fill(60),meanLow:Array(12).fill(40),years:15,startYear:2010,endYear:2024,frostYears:15,forecast:[],resolvedAt:new Date().toISOString()};
+async function saveGuidedGarden(page,name) {
+  await page.route("**/api/planting-location",route=>route.fulfill({json:climate}));
+  await page.getByLabel("Garden Name",{exact:true}).fill(name);
+  await page.getByLabel("ZIP code or city (optional)",{exact:true}).fill("60544");
+  await page.getByRole("button",{name:"Find my growing zone",exact:true}).click();
+  await page.getByText(/Plainfield, IL · Zone 6A/).waitFor();
+  await page.getByRole("button",{name:"Next: Add a growing space",exact:true}).click();
+  await page.getByRole("button",{name:"Save garden only",exact:true}).click();
+}
+
 try {
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch("http://127.0.0.1:3043", { signal: AbortSignal.timeout(1500) })).ok) break; } catch {}
@@ -36,10 +47,7 @@ try {
   await page.getByRole("button",{name:"Cancel",exact:true}).click();
   await page.getByRole("button",{name:"← All gardens",exact:true}).click();
   await page.getByRole("button",{name:"+ New Garden",exact:true}).click();
-  await page.getByLabel("Garden Name",{exact:true}).fill("Zone lookup garden");
-  await page.getByLabel("Location",{exact:true}).fill("60544");
-  await page.waitForFunction(()=>document.querySelector('input[name=zone]')?.value==="6a");
-  await page.getByRole("button",{name:"Save Garden",exact:true}).click();
+  await saveGuidedGarden(page,"Zone lookup garden");
   await page.getByRole("button",{name:"Edit garden",exact:true}).click();
   assert.equal(await page.getByLabel("Hardiness Zone",{exact:true}).inputValue(),"6a");
   await page.getByLabel("Location",{exact:true}).fill("Plainfield, IL");
@@ -70,9 +78,9 @@ try {
     if(location==="90210"){await new Promise(r=>setTimeout(r,350));await route.fulfill({contentType:"application/json",body:JSON.stringify({zone:"10b",zip:"90210"})}).catch(()=>{});lateDone();}
     else await route.fulfill({contentType:"application/json",body:JSON.stringify({zone:"6a",zip:"60544"})});
   });
-  await gp.getByLabel("Garden Name",{exact:true}).fill("My vegetable garden");
-  await gp.getByLabel("Location",{exact:true}).fill("60544");
-  await gp.waitForFunction(()=>document.querySelector('input[name=zone]')?.value==="6a");
+  await saveGuidedGarden(gp,"My vegetable garden");
+  await gp.getByRole("button",{name:"Edit garden",exact:true}).click();
+  assert.equal(await gp.getByLabel("Hardiness Zone",{exact:true}).inputValue(),"6a");
   await gp.screenshot({path:"/workspace/scratch/garden-zone-mobile.png"});
   const requested=gp.waitForRequest(r=>r.url().endsWith("/api/garden-zone")&&r.postDataJSON().location==="90210");
   await gp.getByLabel("Location",{exact:true}).fill("90210");await requested;

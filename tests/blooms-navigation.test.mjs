@@ -26,7 +26,12 @@ for(const guest of [false,true])test(`navigation order and active parent for ${g
  assert.equal(nav.includes('Plant Vault'),!guest);
  assert.ok(!nav.includes('Flower Garden'));
  const html=renderToStaticMarkup(React.createElement(Navigation,{guest,page:'Flower Garden',navigate:()=>{},onSignOut:()=>{}}));
- assert.deepEqual(Array.from(html.matchAll(/<span>([^<]+)<\/span>/g),match=>match[1].replaceAll('&amp;','&')),nav.map(name=>({Dashboard:'Home','Garden Layout':'Plan & Design','Growing Calendar':'Calendar',Journal:'Garden Journal'})[name]||name));
+ const desktop=html.match(/<nav[^>]*sidebar-desktop-nav[^>]*>([\s\S]*?)<\/nav>/)[1];
+ assert.deepEqual(Array.from(desktop.matchAll(/<span>([^<]+)<\/span>/g),match=>match[1].replaceAll('&amp;','&')),nav.map(name=>({Dashboard:'Home','Garden Layout':'Plan & Design','Growing Calendar':'Calendar',Journal:'Garden Journal'})[name]||name));
+ const mobile=html.match(/<div class="sidebar-mobile-core">([\s\S]*?)<\/div>/)[1];
+ assert.match(mobile,/>Home<.*>My Gardens<.*>Plants<.*>Calendar</);
+ assert.equal(mobile.includes('href="/harvest-bloom"'),guest);
+ assert.match(html,/<button[^>]*aria-expanded="false"[^>]*>More<\/button>/);
  assert.doesNotMatch(html,/The Flower Library|My Gardens sections|>Flower Garden</);
  assert.match(html,/aria-current="page"[^>]*>[\s\S]*?<span>My Gardens<\/span>/);
 });

@@ -2552,3 +2552,19 @@ html[data-season] {--background:#f8f6f0;--surface:#fffdf8;--surface-alt:#f1eee5;
 .personal-task-form .personal-task-remind input {width:18px;height:18px;min-height:0;accent-color:var(--accent);}
 .calendar-task-options {margin-top:20px;border-top:1px solid var(--border);padding-top:6px;}
 .calendar-task-options > details > summary {cursor:pointer;min-height:44px;padding:12px 0;font-size:14px;font-weight:600;}
+
+
+.modern-sidebar nav.sidebar-mobile-nav {display:none;}
+@media (max-width:800px) {
+  .modern-sidebar nav.sidebar-desktop-nav {display:none;}
+  .modern-sidebar nav.sidebar-mobile-nav {display:grid;gap:4px;overflow:visible;}
+  .sidebar-mobile-core {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  .modern-sidebar .sidebar-mobile-core button,.sidebar-mobile-plants {min-width:0;min-height:44px;justify-content:center;align-items:center;text-align:center;padding:4px 2px;border-radius:10px;font-size:12px;white-space:normal;}
+  .sidebar-mobile-plants {display:flex;color:#fff8eb;}
+  .sidebar-mobile-plants:hover,.sidebar-mobile-plants:focus-visible {background:#ffffff18;color:#fffdf7;outline:2px solid #fff8eb;}
+  .modern-sidebar nav button.sidebar-mobile-more {width:auto;justify-self:start;min-height:44px;}
+  .sidebar-mobile-secondary:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .modern-sidebar .sidebar-mobile-secondary button {white-space:normal;min-width:0;}
+  .modern-topbar button.modern-location {display:inline-flex;grid-column:1 / -1;grid-row:2;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;}
+  .modern-topbar .modern-account {grid-column:-2 / -1;grid-row:1;}
+}

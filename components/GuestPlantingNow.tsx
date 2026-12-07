@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Dialog from "@/components/ui/Dialog";
 import { friendlyDate, plantingDay, plantingSuggestions, validClimate, type PlantingAdvice, type PlantingClimate } from "@/lib/planting-now";
 
-const KEY="garden-atelier-guest-planting-location-v1";
+import { usePlantingLocation, savePlantingLocation } from "@/lib/planting-location-store";
 function PlantPicture({ id, name, compact = false }: {id:string;name:string;compact?:boolean}) {
   return <Image src={`/planting-now/${id}.webp`} alt={compact ? "" : `Botanical illustration of ${name.toLowerCase()}`} width={640} height={640} sizes={compact ? "(max-width:700px) 42px, 48px" : "(max-width:600px) 100px, 160px"} />;
 }
-export default function GuestPlantingNow() {
+export default function GuestPlantingNow({ locationRequested, onLocationShown }: { locationRequested?: boolean; onLocationShown?: () => void } = {}) {
+  const storedClimate=usePlantingLocation();
   const [climate,setClimate]=useState<PlantingClimate>();
   const [today,setToday]=useState(()=>plantingDay());
   const [locationOpen,setLocationOpen]=useState(false),[browse,setBrowse]=useState(false);
@@ -17,7 +18,7 @@ export default function GuestPlantingNow() {
   const [zip,setZip]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [message,setMessage]=useState("");
   const [filter,setFilter]=useState("All");
-  const alive=useRef(true),requestId=useRef(0);
+  const alive=useRef(true),requestId=useRef(0),didInitialRead=useRef(false);
   const resolve=useCallback(async (input:{zip:string}|{latitude:number;longitude:number},silent=false)=>{
     const id=++requestId.current;setBusy(true);setError("");if(!silent)setMessage("");
     try {
@@ -25,11 +26,12 @@ export default function GuestPlantingNow() {
       const result=await r.json();if(!r.ok || !validClimate(result))throw new Error(result.error || "We couldn’t verify your growing location. Please try a U.S. ZIP code.");
       if(!alive.current || id!==requestId.current)return;
       setClimate(result);setToday(plantingDay(result));setZip(result.zip);setLocationOpen(false);
+      if(!silent)onLocationShown?.();
       setSelected(undefined);
-      try {localStorage.setItem(KEY,JSON.stringify(result));setMessage(`Planting guidance updated for ${result.place}.`);}catch{setMessage("Your location works for this visit, but this browser couldn’t save it.");}
+      try {savePlantingLocation(result);setMessage(`Planting guidance updated for ${result.place}.`);}catch{setMessage("Your location works for this visit, but this browser couldn’t save it.");}
     } catch(e) {if(alive.current && id===requestId.current)setError(e instanceof Error && e.name!=="TimeoutError"?e.message:"Location lookup took too long. Please try again.");}
     finally {if(alive.current && id===requestId.current)setBusy(false);}
-  },[]);
+  },[onLocationShown]);
   function locate() {
     if(!navigator.geolocation){setError("This browser can’t detect your location. Enter your U.S. ZIP code instead.");return;}
     setBusy(true);setError("");
@@ -39,23 +41,26 @@ export default function GuestPlantingNow() {
     alive.current=true;
     let cancelled=false;
     queueMicrotask(()=>{
-    if(cancelled)return;
-    let saved:PlantingClimate|undefined;
-    try {const raw=JSON.parse(localStorage.getItem(KEY)||"null");if(validClimate(raw))saved=raw;}catch{}
-    if(saved){setClimate(saved);setZip(saved.zip);setToday(plantingDay(saved));if(Date.now()-Date.parse(saved.resolvedAt)>86400000)void resolve({zip:saved.zip},true);}
+    if(cancelled || didInitialRead.current)return;
+    didInitialRead.current=true;
+    if(storedClimate){setClimate(storedClimate);setZip(storedClimate.zip);setToday(plantingDay(storedClimate));if(Date.now()-Date.parse(storedClimate.resolvedAt)>86400000)void resolve({zip:storedClimate.zip},true);}
     // Only auto-locate after permission was already granted. First-time visitors choose explicitly.
     else if(navigator.permissions && navigator.geolocation)void navigator.permissions.query({name:"geolocation"}).then(p=>{
       if(p.state==="granted" && alive.current)navigator.geolocation.getCurrentPosition(pos=>{if(alive.current)void resolve({latitude:pos.coords.latitude,longitude:pos.coords.longitude},true);},()=>{}, {enableHighAccuracy:false,timeout:12000,maximumAge:3600000});
     }).catch(()=>{});
     });
     return ()=>{cancelled=true;alive.current=false;};
-  },[resolve]);
+  },[resolve,storedClimate]);
+  useEffect(()=>{
+    if (!locationRequested) return;
+    queueMicrotask(() => { setLocationOpen(true); });
+  },[locationRequested]);
   useEffect(()=>{const timer=setInterval(()=>setToday(plantingDay(climate)),60000);return()=>clearInterval(timer);},[climate]);
   const all=plantingSuggestions(climate,today);
   const ready=all.filter(a=>a.status!=="wait");
   const examples=Number(today.slice(5,7))>=9?["garlic","lettuce","pansy"]:Number(today.slice(5,7))>=6?["beans","basil","zinnia"]:["radish","spinach","alyssum"];
   const shown=climate?ready.slice(0,3):examples.map(id=>all.find(a=>a.crop.id===id)!);
-  function clearLocation(){try{localStorage.removeItem(KEY);}catch{}setClimate(undefined);setZip("");setSelected(undefined);setError("");setMessage("Saved growing location cleared from this browser.");}
+  function clearLocation(){try{savePlantingLocation();}catch{}setClimate(undefined);setZip("");setSelected(undefined);setError("");setMessage("Saved growing location cleared from this browser.");}
   const detail=selected?all.find(a=>a.crop.id===selected.crop.id):undefined;
   return <section className="modern-card guest-planting-card" aria-label="What to Plant Now">
     <div className="guest-planting-heading"><div><div className="modern-card-title"><h2>What to Plant Now</h2></div>
@@ -73,7 +78,7 @@ export default function GuestPlantingNow() {
     <button type="button" className="seasonal-link guest-browse-plants" onClick={()=>setBrowse(true)}>Browse all {all.length} plant guides →</button>
     {message && <p role="status" className="guest-planting-note">{message}</p>}
 
-    {locationOpen && <Dialog title="Find your growing location" onClose={()=>{if(!busy)setLocationOpen(false);}}>
+    {locationOpen && <Dialog title="Find your growing location" onClose={()=>{if(!busy){setLocationOpen(false);onLocationShown?.();}}}>
       <p className="seasonal-muted text-sm leading-7">Allow your browser to find your area, or enter a U.S. ZIP code. We use your ZIP area to look up the growing zone and estimate local frost timing.</p>
       <button type="button" className="seasonal-button mt-5 min-h-11 rounded-lg px-4" disabled={busy} onClick={locate}>{busy?"Finding your location…":"Use my current location"}</button>
       <form className="guest-zip-form" onSubmit={e=>{e.preventDefault();void resolve({zip});}}>

@@ -170,7 +170,8 @@ export default function BlankGardenLayout({
   const actionPlant=actionItem?safeDecorations(actionItem.decorations).find(plant=>plant.id===(hoveredAction?.plantId??(!hoveredAction?selectedPlant:""))):undefined;
   const actionX=actionItem?actionItem.x+(actionPlant?actionItem.w*(actionItem.kind==="Container"?25+actionPlant.x*.5:actionPlant.x)/100:0):0;
   const actionY=actionItem?actionItem.y+(actionPlant?actionItem.h*(actionItem.kind==="Container"?20+(actionPlant.y-50)*.1:actionPlant.y)/100:0):0;
-  const space = item ? spaces.find(s=>{if(item.spaceId)return s.id===item.spaceId;try{return JSON.parse(s.notes??"null")?.sourceLayoutId===item.id;}catch{return false;}}) : undefined;
+  const gardenSpaces=spaces.filter(s=>s.garden_id===gardenId);
+  const space = item ? gardenSpaces.find(s=>{if(item.spaceId)return s.id===item.spaceId;try{return JSON.parse(s.notes??"null")?.sourceLayoutId===item.id;}catch{return false;}}) : undefined;
   let plants: ReturnType<typeof readDetails>["plants"] = [],
     plantError = "";
   if (space) {
@@ -684,6 +685,7 @@ export default function BlankGardenLayout({
                         Linked growing space
                         <select
                           aria-label="Linked growing space"
+                          disabled={!editing}
                           value={item.spaceId || space?.id || ""}
                           onChange={(event) =>
                             replaceItem({
@@ -694,8 +696,8 @@ export default function BlankGardenLayout({
                           className="seasonal-input mt-1 w-full rounded-xl border p-2"
                         >
                           <option value="">Choose a growing space</option>
-                          {spaces.map((s) => (
-                            <option key={s.id} value={s.id}>
+                          {gardenSpaces.map((s) => (
+                            <option key={s.id} value={s.id} disabled={layout.items.some(other=>other.id!==item.id&&other.spaceId===s.id)}>
                               {s.name}
                             </option>
                           ))}

@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Dialog from "@/components/ui/Dialog";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { GUEST_ID, readGuest, saveGuestSpaces } from "@/lib/guest";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { GUEST_ID, readGuest, saveGuestSpaces, writeGuest } from "@/lib/guest";
 import { supabase } from "@/lib/supabase";
 import AddTaskButton from "@/components/AddTaskButton";
 import FirstGardenSteps from "@/components/FirstGardenSteps";
@@ -25,6 +25,9 @@ import {
   destinations,
   type Destination,
 } from "@/components/ConservatoryUI";
+import { usePlantingLocation } from "@/lib/planting-location-store";
+import GuidedGardenSetup, { type GuidedGardenDraft } from "@/components/GuidedGardenSetup";
+import { loadCalendarOptions } from "@/lib/growing-calendar";
 import NewGardenModal from "@/components/NewGardenModal";
 import SpaceEditor, { type SpaceInput } from "@/components/SpaceEditor";
 import SpacePanel from "@/components/SpacePanel";
@@ -34,9 +37,11 @@ import { isGrowingCalendarDestination } from "@/lib/navigation";
 import GrowingCalendar from "@/components/GrowingCalendar";
 import PlantVault from "@/components/PlantVault";
 import FlowersPage from "@/components/FlowersPage";
+import { stableLayoutSpaceDrafts } from "@/lib/garden-space-layout";
 import { layoutSpaceDrafts, type Bed } from "@/lib/garden-layout";
 import GardenLayout from "@/components/GardenLayout";
 import {
+  readDetails,
   spaceSize,
   spaceSummary,
   type Garden,
@@ -128,6 +133,7 @@ export default function GardenWorkspace({
   );
   const [layoutVisit,setLayoutVisit]=useState(0);
   const [layoutTemplate,setLayoutTemplate]=useState<string|undefined>();
+  const [layoutSpace, setLayoutSpace] = useState<string | undefined>();
   const [layoutBed, setLayoutBed] = useState<string | undefined>();
   const [gardenPageId, setGardenPageId] = useState<string | null>(readGardenPageFromUrl);
   const [selectedGardenId, setGardenId] = useState(initialGardens[0]?.id ?? "");
@@ -170,6 +176,7 @@ export default function GardenWorkspace({
     if (guestMode && next === "Plant Vault") next = "Dashboard";
     setLayoutTemplate(undefined);
     setLayoutBed(undefined);
+    setLayoutSpace(undefined);
     if(next==="Garden Layout")setLayoutVisit(visit=>visit+1);
     const url = new URL(window.location.href);
     url.searchParams.set("view", pageView(next));
@@ -396,13 +403,17 @@ export default function GardenWorkspace({
   async function createLayoutSpaces(
     beds: Bed[],
     excludePeppers = true,
+    stableIdsOnly = false,
   ): Promise<number | null> {
     if (busy || !garden || !loaded) return null;
     setBusy(true);
     setError("");
+    const draftsFor = (existing: Space[]) => stableIdsOnly
+      ? stableLayoutSpaceDrafts(beds, existing, gardenId)
+      : layoutSpaceDrafts(beds, existing, excludePeppers);
     try {
       if (userId === GUEST_ID) {
-        const drafts = layoutSpaceDrafts(beds, readGuest().spaces.filter(s => s.garden_id === gardenId), excludePeppers);
+        const drafts = draftsFor(readGuest().spaces.filter(s => s.garden_id === gardenId));
         const next = drafts.map(draft => ({ ...draft, id: crypto.randomUUID(), garden_id: gardenId, updated_at: new Date().toISOString() })) as Space[];
         saveGuestSpaces(next); setSpaces(readGuest().spaces);
         setNotice(`${next.length} growing spaces saved on this device.`);
@@ -413,11 +424,7 @@ export default function GardenWorkspace({
         .select("*")
         .eq("garden_id", gardenId);
       if (current.error) throw new Error(current.error.message);
-      const drafts = layoutSpaceDrafts(
-        beds,
-        current.data as Space[],
-        excludePeppers,
-      );
+      const drafts = draftsFor(current.data as Space[]);
       if (!drafts.length) return 0;
       const { data, error } = await supabase
         .from("growing_spaces")
@@ -478,6 +485,98 @@ export default function GardenWorkspace({
     }
     return saved;
   }
+  function finishGardenForm(saved: Garden) {
+    setGardens(current => [saved, ...current.filter(item => item.id !== saved.id)]);
+    openGarden(saved.id);
+    setNotice("Garden saved.");
+  }
+  async function saveGuidedGarden(draft: GuidedGardenDraft): Promise<Garden> {
+    const proposedGarden = { ...draft.garden, id: draft.gardenId };
+    const vaultKey = `garden-os-plant-vault-${userId}`;
+    const calendarKey = `garden-os-calendar-${userId}`;
+    let proposedSpace: Space | undefined;
+    let updatedVault: ReturnType<typeof connectGardenPlants>["vault"] | undefined;
+    let selectedIds: string[] = [];
+    let originalVault: string | null = null;
+    let originalCalendar: string | null = null;
+    if (draft.space) {
+      const details = readDetails(draft.space.input.notes);
+      if (details.plants.length) {
+        originalVault = localStorage.getItem(vaultKey);
+        const existing: unknown = JSON.parse(originalVault || "[]");
+        if (!Array.isArray(existing)) throw new Error("Your saved Plant Vault couldn’t be read. It was not changed.");
+        const connected = connectGardenPlants({
+          ...details, plants: details.plants.map(plant => ({...plant, vaultPlantId: plant.vaultPlantId || plant.id})),
+        }, existing, () => crypto.randomUUID());
+        selectedIds = connected.details.plants.flatMap(plant => plant.vaultPlantId ? [plant.vaultPlantId] : []);
+        updatedVault = connected.vault;
+        proposedSpace = {...draft.space.input, notes: JSON.stringify(connected.details), id: draft.space.id, garden_id: proposedGarden.id, updated_at: new Date().toISOString()};
+      } else {
+        proposedSpace = {...draft.space.input, id: draft.space.id, garden_id: proposedGarden.id, updated_at: new Date().toISOString()};
+      }
+    }
+    let calendar: ReturnType<typeof loadCalendarOptions> | undefined;
+    if (selectedIds.length) {
+      originalCalendar = localStorage.getItem(calendarKey);
+      if (originalCalendar) {
+        const saved = JSON.parse(originalCalendar);
+        if (!saved || !saved.tasks || !saved.plants || !/^\d{2}-\d{2}$/.test(saved.lastFrost) || !/^\d{2}-\d{2}$/.test(saved.firstFrost) || (saved.reminders !== undefined && !Array.isArray(saved.reminders)))
+          throw new Error("Your calendar couldn’t be read. Its existing data was not changed.");
+      }
+      calendar = loadCalendarOptions(userId);
+      calendar = {...calendar, plants: {...calendar.plants}};
+      // Suggestions for plants chosen here aren't saved tasks or phone reminders.
+      for (const id of selectedIds) if (calendar.plants[id]?.included === undefined)
+        calendar.plants[id] = {...calendar.plants[id], included: true};
+    }
+    let savedGarden = proposedGarden;
+    if (guestMode) {
+      const state = readGuest();
+      savedGarden = state.gardens.find(g => g.id === proposedGarden.id) || proposedGarden;
+      const existingSpace = proposedSpace && state.spaces.find(s => s.id === proposedSpace!.id);
+      if (existingSpace && existingSpace.garden_id !== savedGarden.id) throw new Error("This growing space belongs to a different garden.");
+      const nextSpaces = proposedSpace && !existingSpace ? [...state.spaces, proposedSpace] : state.spaces;
+      writeGuest({gardens: [savedGarden, ...state.gardens.filter(g => g.id !== savedGarden.id)], spaces: nextSpaces});
+      setSpaces(nextSpaces);
+    } else {
+      const readGarden = () => supabase.from("gardens").select("*").eq("id",proposedGarden.id).eq("user_id",userId).maybeSingle();
+      const current = await readGarden();
+      if (current.error) throw new Error(current.error.message);
+      if (current.data) savedGarden = current.data as Garden;
+      else {
+        const result = await supabase.from("gardens").insert({...proposedGarden,user_id:userId}).select("*").single();
+        const stored = result.error?.code === "23505" ? await readGarden() : result;
+        if (stored.error || !stored.data) throw new Error(stored.error?.message || "The garden did not save. Try again.");
+        savedGarden = stored.data as Garden;
+      }
+      if (proposedSpace) {
+        const space = proposedSpace;
+        const readSpace = () => supabase.from("growing_spaces").select("*").eq("id",space.id).eq("garden_id",savedGarden.id).maybeSingle();
+        const currentSpace = await readSpace();
+        if (currentSpace.error) throw new Error(currentSpace.error.message);
+        let savedSpace = currentSpace.data as Space | null;
+        if (!savedSpace) {
+          const inserted = await supabase.from("growing_spaces").insert(space).select("*").single();
+          const stored = inserted.error?.code === "23505" ? await readSpace() : inserted;
+          if (stored.error || !stored.data) throw new Error(stored.error?.message || "The growing space did not save. Retry to finish this garden.");
+          savedSpace = stored.data as Space;
+        }
+        const saved = savedSpace;
+        setSpaces(current => [...current.filter(s => s.id !== saved.id), saved]);
+      }
+    }
+    if (updatedVault || calendar) {
+      try {
+        if ((updatedVault && localStorage.getItem(vaultKey) !== originalVault) || (calendar && localStorage.getItem(calendarKey) !== originalCalendar)) throw new Error("Data changed in another tab.");
+        if (updatedVault) localStorage.setItem(vaultKey, JSON.stringify(updatedVault));
+        if (calendar) localStorage.setItem(calendarKey, JSON.stringify(calendar));
+        window.dispatchEvent(new Event("garden-os-data-change"));
+      } catch {
+        throw new Error("Your garden was saved, but this browser couldn’t save the plant collection or Calendar suggestions. Retry to finish without creating a duplicate.");
+      }
+    }
+    return savedGarden;
+  }
   function exportGarden() {
     const url = URL.createObjectURL(
       new Blob(
@@ -504,9 +603,17 @@ export default function GardenWorkspace({
     setNotice("Garden backup downloaded.");
   }
 
+  const growingLocation = usePlantingLocation();
+  const [locationRequested, setLocationRequested] = useState(false);
+  const closeLocationRequest = useCallback(() => setLocationRequested(false), []);
+  function openGrowingLocation() {
+    if (page !== "Dashboard") navigate("Dashboard");
+    setLocationRequested(true);
+  }
   const topbar = (
       <ConservatoryTopbar
-        location={garden?.location ?? ""}
+        location={growingLocation ? `${growingLocation.place} · Zone ${growingLocation.zone}` : garden?.location ?? ""}
+        onLocation={openGrowingLocation}
         showSearch={showSearch}
         search={search}
         onSearch={value => setSearchInput({ gardenId, value })}
@@ -589,6 +696,8 @@ export default function GardenWorkspace({
               onNewGarden={startGarden}
               firstGardenSteps={firstGardenSteps}
               afterHero={guestWarning ? guestNotice : null}
+              locationRequested={locationRequested}
+              onLocationShown={closeLocationRequest}
               afterLead={<div className="home-workspace-tools">{!guestWarning && guestNotice}{topbar}{searchAndError}</div>}
               onSpace={setOpenId}
               onEditExample={id=>{navigate("Garden Layout");setLayoutTemplate(id);setLayoutBed(undefined);}}
@@ -670,6 +779,7 @@ export default function GardenWorkspace({
               userId={userId}
               gardenId={gardenId || "planning"}
               initialBedId={layoutBed}
+              initialSpaceId={layoutSpace}
               initialTemplateId={layoutTemplate}
               gardenName={garden?.name ?? "your garden"}
               spaces={activeSpaces}
@@ -678,6 +788,7 @@ export default function GardenWorkspace({
                 setOpenId(spaceId);
               }}
               onCreateSpaces={createLayoutSpaces}
+              onCreateLinkedSpaces={beds=>createLayoutSpaces(beds,false,true)}
               onClose={() => navigate("Dashboard")}
             />
           )}
@@ -686,7 +797,9 @@ export default function GardenWorkspace({
               onAddPlant={addFirstPlant}
               garden={garden}
               gardens={gardens}
-              location={garden?.location || undefined}
+              location={growingLocation?.place || garden?.location || undefined}
+              growingLocation={growingLocation}
+              spaces={activeSpaces}
               userId={userId}
             />
           )}
@@ -724,7 +837,7 @@ export default function GardenWorkspace({
               >
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{garden?.name || "Create your first garden"}</p><p className="seasonal-muted mt-1 text-xs">A place for your plans, plants, and progress.</p></div>
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" onClick={()=>navigate("Garden Layout")} className="seasonal-outline min-h-11 rounded-xl border px-4">Plan &amp; Design</button>
+                  <button type="button" onClick={()=>{navigate("Garden Layout");setLayoutSpace(activeSpaces[0]?.id);}} className="seasonal-outline min-h-11 rounded-xl border px-4">Plan &amp; Design</button>
                   <button type="button" onClick={()=>navigate("Growing Calendar")} className="seasonal-outline min-h-11 rounded-xl border px-4">Calendar</button>
                   <button type="button" onClick={()=>setPlanner(true)} className="seasonal-outline min-h-11 rounded-xl border px-4">Plant planner</button>
                   {garden && (
@@ -770,22 +883,23 @@ export default function GardenWorkspace({
 </details>}
               {gardenForm && loaded && (
                 <Dialog title={gardenForm === "edit" ? "Edit garden" : "Create your garden"} onClose={() => { if (!savingGarden) setGardenForm(null); }}>
-                    <NewGardenModal
-                      embedded
-                      onBusyChange={setSavingGarden}
-                      guest={userId === GUEST_ID}
-                      key={`${gardenForm}-${gardenId}`}
-                      garden={gardenForm === "edit" ? garden : undefined}
-                      onCancel={() => setGardenForm(null)}
-                      onSaved={(g) => {
-                        setGardens((current) => [
-                          g,
-                          ...current.filter((item) => item.id !== g.id),
-                        ]);
-                        openGarden(g.id);
-                        setNotice("Garden saved.");
-                      }}
-                    />
+                  {gardenForm === "new" ? <GuidedGardenSetup
+                    guest={guestMode}
+                    vault={vault}
+                    locationDefault={growingLocation}
+                    onBusyChange={setSavingGarden}
+                    onSave={saveGuidedGarden}
+                    onSaved={finishGardenForm}
+                    onCancel={() => setGardenForm(null)}
+                  /> : <NewGardenModal
+                    embedded
+                    onBusyChange={setSavingGarden}
+                    guest={guestMode}
+                    key={`edit-${gardenId}`}
+                    garden={garden}
+                    onCancel={() => setGardenForm(null)}
+                    onSaved={finishGardenForm}
+                  />}
                 </Dialog>
               )}
               {gardenPageId && garden && <><section className="spaces-section">
