@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import CloudDataBoundary from "@/components/CloudDataBoundary";
 import GardenWorkspace from "@/components/GardenWorkspace";
 import GardenHeader from "@/components/GardenHeader";
+import LandingProductPreview from "@/components/LandingProductPreview";
 import GardenIcon from "@/components/ui/GardenIcon";
 import { GUEST_ID, readGuest, type GuestData } from "@/lib/guest";
 import { transferGuest } from "@/lib/guest-transfer";
@@ -286,6 +287,7 @@ function Welcome({ authError, onGuest, savingGuest, initialMode }: { authError: 
             <p className="seasonal-muted mt-3 text-center text-xs leading-5">
               Garden Atelier is currently free, including accounts.
             </p>
+            {!savingGuest && <div className="mt-1 text-center"><a href="#planner-preview" className="seasonal-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">See the planner preview</a></div>}
             <p className="seasonal-muted mt-4 text-xs leading-5">
               Guest work is saved only in this browser. Clearing browser data or switching devices can mean losing access to it. Create an account to back up and sync your garden.
             </p>
@@ -411,6 +413,7 @@ function Welcome({ authError, onGuest, savingGuest, initialMode }: { authError: 
             </button>}
           </div>
         </section>
+        {!savingGuest && <LandingProductPreview />}
       </div>
     </main>
   );

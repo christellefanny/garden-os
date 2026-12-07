@@ -608,8 +608,8 @@ export default function GrowingCalendar({
       {userId === "guest" && gardens.length === 0 && plants.length === 0 ? (
         <section className="weekly-briefing seasonal-card p-5" aria-labelledby="weekly-priorities-empty">
           <h2 id="weekly-priorities-empty" className="seasonal-heading text-xl font-bold">Weekly garden priorities</h2>
-          <p className="seasonal-muted mt-2">Set a growing location and add a plant when you’re ready for more useful weekly guidance.</p>
-          <button type="button" className="seasonal-outline mt-3 min-h-11 rounded-xl border px-4" onClick={onAddPlant}>Start your garden</button>
+          <p className="seasonal-muted mt-2">Set your location and add your first plant to get weekly priorities for your garden. Guest briefings don’t include live weather.</p>
+          <button type="button" className="seasonal-outline mt-3 min-h-11 rounded-xl border px-4" onClick={onAddPlant}>Set location &amp; add a plant →</button>
         </section>
       ) : <WeeklyBriefing guest={userId === "guest"} garden={garden} options={options} onSave={save} />}
       <p className="seasonal-muted mt-6 text-xs leading-6">
