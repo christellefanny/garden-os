@@ -78,7 +78,7 @@ export default function HarvestWorkspace() {
     <ConservatoryNavigation page="Plant Vault" guest={!isAccount} guideActive hideAccountExit navigate={page=>window.location.assign(destinationHref(page))} onSignOut={()=>{}} />
     <div className="conservatory-content">
       <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 lg:px-9">
-        <HarvestBloom workspaceHeader={
+        <HarvestBloom frost={frost} workspaceHeader={
           <div className={styles.context}>
             <nav aria-label="Guide breadcrumbs" className={styles.crumbs}>
               <Link href="/?view=beginners-guide">← Beginner’s Guide</Link>

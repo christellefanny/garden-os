@@ -29,6 +29,7 @@ import type { Garden, Space } from "@/lib/garden";
 import BotanicalCalendar from "@/components/BotanicalCalendar";
 
 import PhoneReminders from "@/components/PhoneReminders";
+import {readTimelineCalendarDraft} from "@/lib/harvest-calendar-draft";
 import AddTaskButton from "@/components/AddTaskButton";
 function shortDate(date: string) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
@@ -62,6 +63,13 @@ export default function GrowingCalendar({
       return [];
     }
   });
+  const [timelineDraft] = useState(() => typeof window === "undefined" ? undefined : readTimelineCalendarDraft(new URLSearchParams(window.location.search)));
+  useEffect(() => {
+    if (!timelineDraft) return;
+    const url = new URL(window.location.href);
+    for (const key of ["timelinePlant","timelineStage","timelineDate"]) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state,"",url);
+  },[timelineDraft]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -91,7 +99,7 @@ export default function GrowingCalendar({
   const [weeklyMessage, setWeeklyMessage] = useState("");
   const [dayOpen, setDayOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string | null>(() =>
-    localDay(),
+    timelineDraft?.date || localDay(),
   );
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -103,9 +111,10 @@ export default function GrowingCalendar({
     return () => window.removeEventListener("garden-os-data-change", refresh);
   }, [userId]);
   const [today] = useState(() => localDay());
+  const initialDay = timelineDraft?.date || today;
   const currentYear = Number(today.slice(0, 4));
-  const [year, setYear] = useState(currentYear),
-    [month, setMonth] = useState(today.slice(0, 7)),
+  const [year, setYear] = useState(Number(initialDay.slice(0, 4))),
+    [month, setMonth] = useState(initialDay.slice(0, 7)),
     [view, setView] = useState<"week" | "month">("week"),
     [message, setMessage] = useState("");
   const tasks = useMemo(
@@ -333,7 +342,7 @@ export default function GrowingCalendar({
           )}
         </div>
         <div className="calendar-entry-actions" role="group" aria-label="Calendar actions">
-          <AddTaskButton userId={userId} onSaved={next => { setOptions(next); if (checklistRef.current) checklistRef.current.open = true; }} announceSaved extraOptions={close => (
+          <AddTaskButton userId={userId} initialDraft={timelineDraft} onSaved={next => { setOptions(next); if (checklistRef.current) checklistRef.current.open = true; }} announceSaved extraOptions={close => (
             <div className="calendar-task-options">
               <details>
                 <summary>Plant reminders</summary>

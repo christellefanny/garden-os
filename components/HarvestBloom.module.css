@@ -15,7 +15,7 @@
 .copy p{font-size:clamp(.76rem,1.9vw,.97rem);line-height:1.23;margin:0;color:#485e51;overflow-wrap:anywhere}.copy p strong,.copy p span{display:block}.copy p strong{color:#2f4939}
 .reward{min-width:0;display:flex;gap:.32rem;align-items:center;justify-content:flex-end;text-align:right}
 .mature{display:block;flex:none;width:clamp(24px,8vw,58px);height:clamp(24px,8vw,58px);mix-blend-mode:multiply}
-.seed .stageIcon{height:auto}.stageIcon{width:100%;aspect-ratio:1;display:block}
+.seed .stageIcon{height:auto;mix-blend-mode:multiply}.stageIcon{width:100%;aspect-ratio:1;display:block}
 .duration{color:#315943;font-size:clamp(.79rem,2.7vw,1.35rem);font-weight:800;line-height:1.16;overflow-wrap:anywhere}
 .notes{grid-column:2/-1;color:#485e51;font-size:.76rem;margin-top:.25rem}.notes summary{width:fit-content;cursor:pointer;padding:.28rem 0;text-decoration:underline;text-underline-offset:.14em}.notes p{margin:.18rem 0 .55rem}.notes a{text-decoration:underline}
 .footer,.empty{margin-top:.95rem}.srOnly{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
@@ -32,3 +32,78 @@
 .calculator label{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .55rem;font-weight:700}
 .calculator input{max-width:100%;min-height:40px;background:#fffdf7;border:1px solid #bdcdbd;border-radius:.4rem;padding:.2rem .42rem;font-size:16px;color:#20382d}
 .calculator p{margin:.32rem 0 .12rem}
+
+/* Timeline cards match the workspace without turning seasonal estimates into guarantees. */
+.page .list{display:grid;gap:.8rem;background:transparent;border:0}
+.page .row{padding:.9rem 1rem;background:#fffdf9;border:1px solid #dcded4;border-radius:1rem;box-shadow:0 2px 8px #263a2610}
+.page .row .reward{gap:.4rem}
+.timeline{grid-column:1/-1;min-width:0;margin-top:.72rem}
+.timeline:empty{display:none}
+.axisCaption{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;color:#5b5362;font-size:.77rem;font-weight:750}
+.axisCaption i{display:inline-block;height:.75em;border-left:1px dashed #66596f;margin-right:.22rem}
+.axis{position:relative;height:1.3rem;margin-top:.25rem;color:#53465c;font-size:.72rem;font-weight:750}
+.axis span{position:absolute;top:0;white-space:nowrap}
+.track{height:.83rem;border-radius:2rem;position:relative;background:#eae5eb}
+.track>span{position:absolute;top:0;bottom:0;border-radius:2rem}
+.track>span:not(.growingBar){min-width:7px}
+.indoorBar,.indoorDot{background:#8669a5}
+.growingBar,.outdoorDot{background:#63927d}
+.harvestBar,.harvestDot{background:#b85432}
+.bloomBar,.bloomDot{background:#ad547c}
+.track>i,.track>b{position:absolute;top:-.22rem;bottom:-.22rem;border-left:1px dashed #443751}
+.track>b{border-left:2px solid #315b49}
+.milestones{display:flex;flex-wrap:wrap;gap:.25rem .75rem;margin-top:.57rem;font-size:.79rem;color:#443a49;line-height:1.5}
+.milestones i{display:inline-block;width:.53rem;height:.53rem;border-radius:99px;margin-right:.29rem}
+.startHint{margin:.46rem 0 0;color:#57505c;font-size:.77rem;line-height:1.45}
+.startHint a{text-decoration:underline;text-underline-offset:.15em}
+.relativeTrack{display:flex;align-items:center;height:.75rem;gap:.2rem;margin-top:.18rem}
+.relativeTrack i,.relativeTrack b{flex:none;width:.48rem;height:.48rem;border-radius:50%}
+.relativeTrack i{background:#63927d}
+.relativeTrack span{flex:1;height:.32rem;background:linear-gradient(90deg,#adc8b9,#e1d5e4);border-radius:2rem}
+.page .seed .stageIcon{filter:brightness(1.035)}
+@media(min-width:1050px){
+  .page .row{grid-template-columns:52px minmax(0,1fr) minmax(0,2.35fr) minmax(108px,.87fr);column-gap:.9rem}
+  .page .reward{grid-column:4;grid-row:1}
+  .timeline{grid-column:3;grid-row:1;margin:0;padding-inline:.88rem;border-left:1px solid #e5e0e7}
+}
+@media(max-width:440px){
+  .page .row{padding:.68rem .62rem}
+  .axis{font-size:.67rem}
+  .axisCaption,.milestones,.startHint{font-size:.73rem}
+}
+
+/* Labelled season ribbon, based on the reference: hatched frost, green-to-gold
+   growth, warm harvest or pink-to-green bloom. Exact ranges remain below. */
+.progress{
+  --start-display:clamp(0%,var(--plant-start),calc(100% - 11rem));
+  --finish-display:clamp(calc(var(--start-display) + 5.4rem),var(--finish-start),calc(100% - 4.6rem));
+  position:relative;isolation:isolate;height:2rem;overflow:hidden;border-radius:999px;
+  background:#e6dfeb;color:#21182a;font-size:.84rem;line-height:1;margin-top:.18rem;
+}
+.progress span{position:absolute;inset-block:0;display:flex;align-items:center;white-space:nowrap}
+.coldShade{left:0;width:var(--frost-end);background:repeating-linear-gradient(135deg,#cfd9e7 0 5px,#afc1d6 5px 9px)}
+.coldLabel{left:0;padding-inline:.46rem;font-size:.75rem;font-weight:750;z-index:2;background:linear-gradient(90deg,#c6d3e4 72%,#c6d3e400);border-radius:2rem 0 0 2rem}
+.progress .plantingStage{left:var(--start-display);width:calc(var(--finish-display) - var(--start-display) + .65rem);padding-inline:.52rem;border-radius:999px 0 0 999px;background:linear-gradient(90deg,#347e86 0%,#6da576 45%,#dfad45 100%);color:#fff;text-shadow:0 1px 3px #152521;font-weight:750}
+.progress .finishHarvest,.progress .finishBloom{left:var(--finish-display);width:min(calc(100% - var(--finish-display)),max(4.65rem,var(--finish-span)));padding-inline:.58rem;border-radius:999px;text-shadow:0 1px 3px #4f2430;color:#fff;font-weight:750}
+.progress .finishHarvest{background:linear-gradient(90deg,#b6472d,#e86843)}
+.progress .finishBloom{background:linear-gradient(90deg,#bd2678 0%,#c74398 40%,#288254 100%)}
+.frostMark{position:absolute;inset-block:0;border-left:1px dashed #422c51;z-index:3;pointer-events:none}
+.calendarAction{display:flex;justify-content:flex-end;margin-top:.55rem}
+.calendarButton{display:inline-flex;align-items:center;gap:.36rem;min-height:44px;background:#e9e0ef;border:1px solid #e0d4e8;border-radius:999px;padding:.25rem .82rem;font-size:.85rem;font-weight:750;color:#3c284a;cursor:pointer}
+.calendarButton:hover{background:#e0d2e8}
+.calendarButton:focus-visible{outline:2px solid #66417c;outline-offset:3px}
+.calendarButton span{font-size:1.13rem}
+@media(max-width:380px){
+  .progress{--start-display:clamp(0%,var(--plant-start),calc(100% - 9.3rem));--finish-display:clamp(calc(var(--start-display) + 4.55rem),var(--finish-start),calc(100% - 4rem));font-size:.72rem}
+  .coldLabel{font-size:.67rem}
+  .progress .plantingStage,.progress .finishHarvest,.progress .finishBloom{padding-inline:.43rem}
+}
+
+.frostNote{display:flex;align-items:baseline;gap:.5rem;padding:.52rem .75rem;margin:0 0 .85rem;background:#f4edf5;border:1px solid #e5d9e8;border-radius:.72rem;color:#4d3854;font-size:.83rem;line-height:1.45}
+.frostNote p{margin:0}
+.frostNote a{white-space:normal;text-decoration:underline;text-underline-offset:.15em}
+
+.temperatureNote{display:inline-flex;align-items:center;gap:.32rem;max-width:100%;margin-top:.38rem;padding:.23rem .42rem;border-radius:.45rem;background:#f8e9cc;color:#704710;text-decoration:none;font-size:.72rem;font-weight:750;line-height:1.27}
+.temperatureNote svg{flex:none}
+.temperatureNote:hover{text-decoration:underline;text-underline-offset:.12em}
+.temperatureNote:focus-visible{outline:2px solid #825919;outline-offset:2px}

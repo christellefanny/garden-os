@@ -166,7 +166,7 @@ const indoorStarts = new Set([
   'dahlias', 'lisianthus', 'statice', 'chantilly-snapdragons', 'pansies', 'garden-party-blend',
 ]);
 const directStarts = new Set(['miss-jekyll', 'catalog-corn', 'catalog-spinach', 'catalog-swiss-chard', 'catalog-okra']);
-function matchesMethod(row: PlantTiming, method: PlantTimingMethod) {
+export function matchesMethod(row: PlantTiming, method: PlantTimingMethod) {
   return bothMethods.has(row.id) || (method === 'Direct Sow'
     ? row.start === sow || directStarts.has(row.id)
     : indoorStarts.has(row.id));
@@ -198,7 +198,7 @@ export function timingDateInput(row: PlantTiming) {
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   month:'short', day:'numeric', year:'numeric', timeZone:'UTC',
 });
-export function timingDateEstimate(row: PlantTiming, date: string) {
+export function timingDateWindow(row: PlantTiming, date: string) {
   const timing = timingDateInput(row);
   if (!timing || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
   const start = new Date(date + 'T00:00:00Z');
@@ -213,10 +213,15 @@ export function timingDateEstimate(row: PlantTiming, date: string) {
     } else {
       result.setUTCDate(result.getUTCDate() + amount * (unit.startsWith('week') ? 7 : 1));
     }
-    return dateFormat.format(result);
+    return result;
   }
-  const first = add(timing.low, timing.unit);
-  return timing.low === timing.high ? first : first + ' – ' + add(timing.high, timing.unit);
+  return { start, first:add(timing.low,timing.unit), last:add(timing.high,timing.unit) };
+}
+export function timingDateEstimate(row: PlantTiming, date: string) {
+  const window = timingDateWindow(row, date);
+  if (!window) return;
+  const first = dateFormat.format(window.first);
+  return +window.first === +window.last ? first : first + ' – ' + dateFormat.format(window.last);
 }
 export function timingForSavedPlant(plant: {name:string; variety:string; category:string}): Pick<PlantTiming,'event'|'start'|'duration'> {
   const {name,variety,category} = plant;

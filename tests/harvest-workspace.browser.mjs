@@ -10,7 +10,7 @@ try{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(host+'/harvest-bloom');
- await page.getByRole('heading',{name:'Harvest & Bloom Guide',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Harvest and Bloom Timeline',exact:true}).waitFor();
  assert.equal(await page.getByRole('navigation',{name:'Garden Atelier navigation'}).getByRole('link',{name:'Plants',exact:true}).getAttribute('aria-current'),'page');
  assert.equal(await page.getByText(/Spring frost \(Calendar\)/).count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('garden-os-guest-active')),null);

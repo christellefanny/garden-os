@@ -1,11 +1,12 @@
 "use client";
 
 import {useState,type FormEvent,type ReactNode} from "react";
+import type {CalendarTaskDraft} from "@/lib/harvest-calendar-draft";
 import Dialog from "@/components/ui/Dialog";
 import {loadCalendarOptions,localDay,type CalendarOptions} from "@/lib/growing-calendar";
 
-export default function AddTaskButton({userId,onSaved,announceSaved=false,secondary=false,label="+ Add task",extraOptions}:{userId:string;onSaved?:(options:CalendarOptions)=>void;announceSaved?:boolean;secondary?:boolean;label?:string;extraOptions?:(close:()=>void)=>ReactNode}){
-  const [open,setOpen]=useState(false),[title,setTitle]=useState(""),[date,setDate]=useState(localDay),[notes,setNotes]=useState(""),[error,setError]=useState(""),[saved,setSaved]=useState(false);
+export default function AddTaskButton({userId,onSaved,announceSaved=false,secondary=false,label="+ Add task",extraOptions,initialDraft}:{userId:string;onSaved?:(options:CalendarOptions)=>void;announceSaved?:boolean;secondary?:boolean;label?:string;initialDraft?:CalendarTaskDraft;extraOptions?:(close:()=>void)=>ReactNode}){
+  const [open,setOpen]=useState(Boolean(initialDraft)),[title,setTitle]=useState(initialDraft?.title??""),[date,setDate]=useState(()=>initialDraft ? initialDraft.date : localDay()),[notes,setNotes]=useState(initialDraft?.notes??""),[error,setError]=useState(""),[saved,setSaved]=useState(false);
   const [reminder, setReminder] = useState<0 | 1 | null>(null);
   function save(event:FormEvent){
     event.preventDefault();
