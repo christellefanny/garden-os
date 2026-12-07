@@ -107,3 +107,9 @@
 .temperatureNote svg{flex:none}
 .temperatureNote:hover{text-decoration:underline;text-underline-offset:.12em}
 .temperatureNote:focus-visible{outline:2px solid #825919;outline-offset:2px}
+
+/* These ribbons show order only. They do not use an axis or a date scale. */
+.progress .finishFoliage{left:var(--finish-display);width:calc(100% - var(--finish-display));padding-inline:.48rem;border-radius:999px;background:linear-gradient(90deg,#3c745f,#4e7946);color:#fff;font-weight:750}
+.undatedProgress{--finish-display:clamp(4.55rem,var(--finish-start),calc(100% - 7.5rem))}
+.undatedProgress .plantingStage{background:linear-gradient(90deg,#3e777a,#719c78,#c5a64c)}
+@media(max-width:380px){.undatedProgress{--finish-display:clamp(4.55rem,var(--finish-start),calc(100% - 6.7rem))}}
