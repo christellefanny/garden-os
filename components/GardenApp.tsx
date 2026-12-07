@@ -413,7 +413,7 @@ function Welcome({ authError, onGuest, savingGuest, initialMode }: { authError: 
             </button>}
           </div>
         </section>
-        {!savingGuest && <LandingProductPreview />}
+        {!savingGuest && <LandingProductPreview onGuest={onGuest} busy={busy} />}
       </div>
     </main>
   );
