@@ -8,6 +8,7 @@ import { Field } from "@/components/SpaceEditor";
 
 export default function NewGardenModal({
   garden,
+  locationDefault,
   guest = false,
   embedded = false,
   onBusyChange,
@@ -15,6 +16,7 @@ export default function NewGardenModal({
   onCancel,
 }: {
   garden?: Garden;
+  locationDefault?: { place: string; zone: string };
   guest?: boolean;
   embedded?: boolean;
   onBusyChange?: (busy: boolean) => void;
@@ -23,15 +25,15 @@ export default function NewGardenModal({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [location,setLocation]=useState(garden?.location??"");
-  const [zone,setZone]=useState(garden?.hardiness_zone??"");
+  const [location,setLocation]=useState(garden ? garden.location ?? "" : locationDefault?.place ?? "");
+  const [zone,setZone]=useState(garden ? garden.hardiness_zone ?? "" : locationDefault?.zone ?? "");
   const [zoneMessage,setZoneMessage]=useState("");
   const [lookingUp,setLookingUp]=useState(Boolean(garden?.location&&!garden?.hardiness_zone));
   const locationChanged=useRef(false);
   const manualZone=useRef(false);
   const lookupVersion=useRef(0);
   useEffect(()=>{
-    if(!location.trim()||manualZone.current||(!locationChanged.current&&garden?.hardiness_zone))return;
+    if(!location.trim()||manualZone.current||(!locationChanged.current&&(garden?.hardiness_zone || (!garden && locationDefault?.zone))))return;
     const controller=new AbortController(),version=++lookupVersion.current;
     const timer=setTimeout(async()=>{
       if(manualZone.current)return;
@@ -47,7 +49,7 @@ export default function NewGardenModal({
       finally{if(!controller.signal.aborted&&!manualZone.current&&lookupVersion.current===version)setLookingUp(false);}
     },600);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[location,garden?.location,garden?.hardiness_zone]);
+  },[location,garden,locationDefault?.zone]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || lookingUp) return;

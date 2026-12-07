@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import SeasonIcon from "@/components/seasonal/SeasonIcon";
 import InteriorHeader, { InteriorStats } from "@/components/InteriorHeader";
 import GuestPlantingNow from "@/components/GuestPlantingNow";
@@ -9,7 +10,7 @@ import AddTaskButton from "@/components/AddTaskButton";
 import GuestGardenExample from "@/components/GuestGardenExample";
 import {decorationAppearance,safeDecorations,surfaceAppearance,plantStampStyle,gardenFootprint} from "@/lib/layout-design";
 import { groupReminders } from "@/lib/reminder-groups";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useSeason } from "@/components/seasonal/SeasonProvider";
 import { seasonContent, parseThemeSelection, seasons } from "@/lib/seasons";
 import {
@@ -86,24 +87,38 @@ export function ConservatoryNavigation({
   onSignOut: () => void;
   guest?: boolean;
 }) {
+  const [showMore,setShowMore]=useState(false);
+  const moreId=useId();
+  const names=navigationDestinations(guest);
+  const core=["Dashboard","My Gardens","Plant Vault","Growing Calendar"] as const;
+  const active=sidebarDestination(page);
+  const labels: Partial<Record<Destination,string>>={Dashboard:"Home","Garden Layout":"Plan & Design","Growing Calendar":"Calendar",Journal:"Garden Journal"};
+  function navButton(name: Destination, mobile = false) {
+    return <button key={name} type="button" aria-current={active===name ? "page" : undefined}
+      className={name==="Settings" ? "sidebar-secondary-start" : undefined}
+      onClick={()=>{setShowMore(false);navigate(name);}}>
+      <LineIcon name={name} />
+      <span>{mobile && name==="Plant Vault" ? "Plants" : labels[name] || name}</span>
+    </button>;
+  }
   return (
     <aside className="modern-sidebar">
-      <button className="modern-brand" aria-label="Garden Atelier home" onClick={() => navigate("Dashboard")}>
+      <button className="modern-brand" aria-label="Garden Atelier home" onClick={() => {setShowMore(false);navigate("Dashboard");}}>
         <span className="garden-atelier-mark" aria-hidden="true"><Image src="/garden-atelier-logo.png" width={184} height={99} alt="" /></span>
         <span className="garden-atelier-brand-tagline">PLAN · GROW · HARVEST · ENJOY</span>
       </button>
-      <nav aria-label="Garden Atelier navigation">
-        {navigationDestinations(guest).map((name) => (
-          <button
-            key={name}
-            aria-current={sidebarDestination(page) === name ? "page" : undefined}
-            className={name === "Settings" ? "sidebar-secondary-start" : undefined}
-            onClick={() => navigate(name)}
-          >
-            <LineIcon name={name} />
-            <span>{({Dashboard:"Home","Garden Layout":"Plan & Design","Growing Calendar":"Calendar",Journal:"Garden Journal"} as Record<string,string>)[name] || name}</span>
-          </button>
-        ))}
+      <nav aria-label="Garden Atelier navigation" className="sidebar-desktop-nav">{names.map(name=>navButton(name))}</nav>
+      <nav aria-label="Garden Atelier navigation" className="sidebar-mobile-nav">
+        <div className="sidebar-mobile-core">
+          {core.map(name=>guest && name==="Plant Vault"
+            ? <Link key={name} className="sidebar-mobile-plants" href="/harvest-bloom">Plants</Link>
+            : navButton(name,true))}
+        </div>
+        <button type="button" className="sidebar-mobile-more" aria-expanded={showMore} aria-controls={moreId} onClick={()=>setShowMore(open=>!open)}>More</button>
+        <div id={moreId} className="sidebar-mobile-secondary" hidden={!showMore}>
+          {names.filter(name=>!(core as readonly Destination[]).includes(name)).map(name=>navButton(name,true))}
+          <button type="button" onClick={onSignOut}>{guest ? "Leave guest garden" : "Sign out"}</button>
+        </div>
       </nav>
       <div className="sidebar-botany" aria-hidden="true">
         <div className="sidebar-botanical-image" />
@@ -124,12 +139,14 @@ export function ConservatoryTopbar({
   search,
   showSearch,
   onSearch,
+  onLocation,
   navigate,
 }: {
   location: string;
   search: string;
   showSearch: boolean;
   onSearch: (value: string) => void;
+  onLocation?: () => void;
   navigate: (page: Destination) => void;
 }) {
   const { season, selection, setSelection } = useSeason();
@@ -168,9 +185,9 @@ export function ConservatoryTopbar({
           ))}
         </select>
       </label>
-      <span className="modern-location">
+      <button type="button" className="modern-location min-h-11" onClick={onLocation} aria-label={location ? `Change growing location: ${location}` : "Set your garden location"}>
         {location || "Set your garden location"}
-      </span>
+      </button>
       <button
         aria-label="Account settings"
         className="modern-account"
@@ -233,6 +250,8 @@ export function ModernDashboard({
   firstGardenSteps,
   afterLead,
   afterHero,
+  locationRequested,
+  onLocationShown,
 }: {
   userId: string;
   garden?: Garden;
@@ -251,6 +270,8 @@ export function ModernDashboard({
   firstGardenSteps?: ReactNode;
   afterLead?: ReactNode;
   afterHero?: ReactNode;
+  locationRequested?: boolean;
+  onLocationShown?: () => void;
 }) {
   const { season } = useSeason(),
     today = localDay();
@@ -322,7 +343,7 @@ export function ModernDashboard({
       `garden-os-custom-layouts-v1-${userId}-${garden?.id || "planning"}`,
     ).find((layout) => layout.id === selection);
   } catch {}
-  const showPlantingNow = isGuest || !planted.length;
+  const showPlantingNow = isGuest || !planted.length || !!locationRequested;
   const showSavedLayout = Boolean(selectedCustom || hasSavedLayout);
   const showWeek = !isGuest || tasks.length > 0;
   const showObservations = !isGuest || entries.length > 0;
@@ -338,7 +359,10 @@ export function ModernDashboard({
       </section>
       {afterHero}
       {firstGardenSteps}
-      {showPlantingNow && <div className="atelier-planting-lead"><GuestPlantingNow /></div>}
+      {showPlantingNow && <div className="atelier-planting-lead">
+        <GuestPlantingNow locationRequested={locationRequested} onLocationShown={onLocationShown} />
+        {isGuest && <Link href="/harvest-bloom" className="seasonal-link inline-flex min-h-11 items-center px-2 font-semibold">Browse Harvest &amp; Bloom →</Link>}
+      </div>}
       {afterLead}
       {emptyGuest && <div className="dashboard-add-task"><AddTaskButton userId={userId} onSaved={setOptions} announceSaved secondary /></div>}
       {!emptyGuest && <div className="atelier-home-sections">

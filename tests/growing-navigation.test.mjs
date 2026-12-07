@@ -36,7 +36,10 @@ for (const guest of [false, true]) test(`grouping retains all routes and one sid
     assert.ok(navigation.isGrowingCalendarDestination(page));
     assert.equal(navigation.sidebarDestination(page), 'Growing Calendar');
     const html = renderToStaticMarkup(React.createElement(ui.ConservatoryNavigation, { guest, page, navigate: () => {}, onSignOut: () => {} }));
-    assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
+    for (const view of ['desktop', 'mobile']) {
+      const nav = html.match(new RegExp(`<nav[^>]*sidebar-${view}-nav[^>]*>([\\s\\S]*?)</nav>`))[1];
+      assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
+    }
     assert.match(html, /aria-current="page"[^>]*><svg[\s\S]*?<span>Calendar<\/span>/);
     assert.doesNotMatch(html, /<span>(Tasks|Garden Journal)<\/span>/);
   }
@@ -65,9 +68,12 @@ for (const { page } of navigation.growingCalendarSections) test(`${page} shows a
 });
 
 test('main sidebar Calendar always opens Calendar rather than the last subsection', () => {
+  const direct = compile(source('components/ConservatoryUI.tsx').split('export function ConservatoryTopbar')[0], {
+    '@/lib/navigation': navigation, react: { ...React, useState: () => [false, () => {}], useId: () => 'nav-test' },
+  });
   for (const page of ['Tasks', 'Journal']) {
     let next;
-    const tree = ui.ConservatoryNavigation({ page, navigate: value => next = value, onSignOut: () => {} });
+    const tree = direct.ConservatoryNavigation({ page, navigate: value => next = value, onSignOut: () => {} });
     const nav = React.Children.toArray(tree.props.children).find(child => child.type === 'nav');
     const button = React.Children.toArray(nav.props.children).find(child => child.props['aria-current'] === 'page');
     button.props.onClick();

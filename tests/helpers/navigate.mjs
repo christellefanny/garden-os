@@ -6,6 +6,13 @@ export async function navigateGarden(page, label) {
     if (!(await sections.isVisible())) await sidebar.getByRole('button', { name: 'Calendar', exact: true }).click();
     await sections.getByRole('button', { name: label, exact: true }).click();
   } else {
-    await sidebar.getByRole('button', { name: label === 'Growing Calendar' ? 'Calendar' : label, exact: true }).click();
+    const name = label === 'Growing Calendar' ? 'Calendar' : label;
+    let control = sidebar.getByRole('button', { name, exact: true });
+    const more = sidebar.getByRole('button', { name: 'More', exact: true });
+    if (!(await control.isVisible()) && await more.isVisible()) {
+      if (name === 'Plant Vault') control = sidebar.getByRole('button', { name: 'Plants', exact: true });
+      else if (await more.getAttribute('aria-expanded') === 'false') await more.click();
+    }
+    await control.click();
   }
 }

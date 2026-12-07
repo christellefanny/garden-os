@@ -48,7 +48,7 @@ test('Calendar and Today & this week share one panel with one task action in the
   const app = harness(), tree = app.render(), overview = byClass(tree, 'calendar-overview-card'), toolbar = byClass(tree, 'calendar-toolbar');
   assert.equal(all(overview, n => n.type === 'InteriorHeader')[0].props.title, 'Calendar');
   assert.equal(all(overview, n => n.props?.id === 'calendar-focus-title').length, 1);
-  assert.equal(all(overview, n => n.type === 'button').length, 0);
+  assert.equal(all(overview, n => n.type === 'AddTaskButton').length, 0);
   assert.equal(all(toolbar, n => n.type === 'AddTaskButton').length, 1);
   assert.equal(button(toolbar, 'Add reminder'), undefined);
   assert.equal(all(tree, n => n.type === 'button' && text(n).includes('Plants & planting dates')).length, 0);
@@ -90,8 +90,8 @@ test('switching between month and inline week views preserves the existing selec
   assert.equal(input(tree, 'Spring frost planning date').props.value, '2028-05-15');
   button(tree, 'This Week').props.onClick(); tree = app.render();
   assert.equal(all(tree, n => n.type === 'Dialog').length, 0);
-  assert.ok(all(tree, n => n.props?.id === 'calendar-guide-title')[0]);
-  assert.ok(all(tree, n => n.props?.id === 'calendar-personal-title')[0]);
+  assert.equal(all(tree, n => n.props?.id === 'calendar-focus-title').length, 1);
+  assert.equal(all(tree, n => ['calendar-guide-title', 'calendar-personal-title'].includes(n.props?.id)).length, 0);
   button(tree, 'Monthly Calendar').props.onClick(); tree = app.render();
   assert.equal(input(tree, 'Calendar month').props.value, '2028-03');
   assert.equal(button(tree, 'Monthly Calendar').props['aria-pressed'], true);
@@ -123,7 +123,7 @@ test('Next steps is a closed-by-default native disclosure that keeps all origina
   assert.match(text(summary), /^Next steps/);
   assert.ok(byClass(details, 'calendar-focus-content'));
   assert.equal(all(details, n => n.props?.id === 'calendar-focus-title').length, 1);
-  assert.equal(all(details, n => n.type === 'CalendarTaskCards').length > 0, true);
+  assert.ok(all(details, n => n.props?.['data-calendar-weekly-task']).length);
 });
 
 test('collapsed counts use the visible pending task groups and label earlier work separately', () => {
@@ -135,7 +135,8 @@ test('collapsed counts use the visible pending task groups and label earlier wor
   const summary = all(byClass(tree, 'calendar-focus'), n => n.type === 'summary')[0];
   assert.equal(text(byClass(summary, 'calendar-focus-count')), '2 tasks this week· 1 earlier');
   // Completed, skipped, and later-than-this-week tasks are not counted as next steps.
-  assert.equal(all(tree, n => n.type === 'CalendarTaskCards').flatMap(n => n.props.tasks).filter(t => dates.includes(t.date)).length, 3);
+  assert.equal(all(tree, n => n.props?.['data-calendar-weekly-task']).length, 4);
+  assert.deepEqual(all(tree, n => n.type === 'CalendarTaskCards').flatMap(n => n.props.tasks.map(t => t.id)), ['custom|count-2']);
   assert.deepEqual(app.read(), options);
 });
 
@@ -182,4 +183,23 @@ test('both disclosure rows share the exact same marker inset and label layout at
   assert.match(sharedStyle, /padding:16px 20px;/);
   assert.match(css, /@media\(max-width:700px\)[^\n]*\.conservatory-calendar \.calendar-disclosure-summary\{padding-inline:16px\}/);
   assert.doesNotMatch(css, /\.calendar-(focus|planning)>summary\s*\{/);
+});
+
+test('weekly checklist completes and snoozes one real task without changing its reminder settings', () => {
+  const today = calendar.localDay();
+  const original = { id: 'custom|water', plantId: '', title: 'Water seedlings', date: today, reminderDaysBefore: 1 };
+  const options = { ...saved, plants: { basil: { included: false } }, reminders: [original], tasks: {} };
+  const app = harness([plant], options);
+  let tree = app.render();
+  assert.ok(button(tree, 'Water seedlings'));
+  input(tree, 'Complete Water seedlings').props.onChange({ target: { checked: true } });
+  assert.equal(app.read().tasks[original.id].status, 'done');
+  tree = app.render();
+  input(tree, 'Complete Water seedlings').props.onChange({ target: { checked: false } });
+  tree = app.render();
+  input(tree, 'Snooze Water seedlings 1 week').props.onClick();
+  assert.deepEqual(app.read().reminders, [original]);
+  assert.equal(app.read().tasks[original.id].date, calendar.shiftDay(today, 7));
+  assert.equal(calendar.taskReminderDays(app.read(), original.id), 1);
+  assert.equal(button(app.render(), 'Water seedlings'), undefined);
 });

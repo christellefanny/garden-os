@@ -4,6 +4,9 @@ import type { VaultPlant } from "@/components/PlantVault";
 import {
   buildGrowingTasks,
   calendarTaskYears,
+  changedCalendarSourceYears,
+  calendarTaskDetails,
+  keepSavedCalendarTaskDetails,
   loadCalendarOptions,
   reminderSnapshot,
   defaultMode,
@@ -14,14 +17,15 @@ import {
   type GrowingTask,
   type CalendarOptions,
 } from "@/lib/growing-calendar";
-import { calendarFocus, taskTiming } from "@/lib/calendar-focus";
+import type { PlantingClimate } from "@/lib/planting-now";
+import { calendarFocus, savedCalendarTaskIds, snoozeCalendarTask, taskSpaceNames, taskTiming, weeklyChecklist } from "@/lib/calendar-focus";
 import CalendarTaskCards from "@/components/CalendarTaskCards";
 import InteriorHeader, { InteriorStats } from "@/components/InteriorHeader";
 import Dialog from "@/components/ui/Dialog";
 import PlantReminders from "@/components/PlantReminders";
 import WeeklyBriefing from "@/components/WeeklyBriefing";
 import WeeklyEmail from "@/components/WeeklyEmail";
-import type { Garden } from "@/lib/garden";
+import type { Garden, Space } from "@/lib/garden";
 import BotanicalCalendar from "@/components/BotanicalCalendar";
 
 import PhoneReminders from "@/components/PhoneReminders";
@@ -35,14 +39,18 @@ function shortDate(date: string) {
 export default function GrowingCalendar({
   userId,
   location,
+  growingLocation,
   garden,
   gardens,
+  spaces = [],
   onAddPlant,
 }: {
   userId: string;
   location?: string;
+  growingLocation?: PlantingClimate;
   garden?: Garden;
   gardens: Garden[];
+  spaces?: readonly Space[];
   onAddPlant: () => void;
 }) {
   const [plants] = useState<VaultPlant[]>(() => {
@@ -66,6 +74,9 @@ export default function GrowingCalendar({
     null,
   );
   const headingRef = useRef<HTMLElement>(null);
+  const checklistRef = useRef<HTMLDetailsElement>(null);
+  const [showAllWeek, setShowAllWeek] = useState(false);
+  const [weeklyMessage, setWeeklyMessage] = useState("");
   const [dayOpen, setDayOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string | null>(() =>
     localDay(),
@@ -86,7 +97,9 @@ export default function GrowingCalendar({
     [view, setView] = useState<"week" | "month">("week"),
     [message, setMessage] = useState("");
   const tasks = useMemo(
-    () => buildGrowingTasks(plants, year, options),
+    () => [...new Set([year, ...changedCalendarSourceYears(options, year)])]
+      .flatMap(sourceYear => buildGrowingTasks(plants, sourceYear, options))
+      .filter(task => task.date.startsWith(`${year}-`)),
     [plants, year, options],
   );
   const reminderTasks = useMemo(
@@ -98,24 +111,27 @@ export default function GrowingCalendar({
       .flatMap(calendarYear => buildGrowingTasks(plants, calendarYear, options)),
     [plants, currentYear, today, options],
   );
-  const focus = calendarFocus(weeklyTasks, today, shiftDay(today, 6));
+  const focus = calendarFocus(weeklyTasks, today, shiftDay(today, 6), options);
   const nextStepsCount = focus.today.length + focus.upcoming.length;
   const detailTask = [...tasks, ...weeklyTasks].find(t => t.id === detailId);
   const timing = detailTask ? taskTiming(detailTask, options) : null;
   const visibleTasks = tasks.filter(task => task.date === selectedDay);
   const weekEnd = shiftDay(today, 6);
-  const personalTasks = weeklyTasks.filter(task =>
-    task.date <= weekEnd && (task.date >= today || !task.status) &&
-    (task.id.startsWith("custom|") || options.tasks[task.id]?.saved),
-  );
-  const guideGroups = new Map<string, GrowingTask[]>();
-  for (const task of weeklyTasks) {
-    if (task.date < today || task.date > weekEnd) continue;
-    if (task.status || task.id.startsWith("custom|") || options.tasks[task.id]?.saved) continue;
-    const key = `${task.date}|${task.title}`;
-    const group = guideGroups.get(key) ?? [];
-    group.push(task);
-    guideGroups.set(key, group);
+  const savedIds = savedCalendarTaskIds(options);
+  const checklist = weeklyChecklist(weeklyTasks, today, weekEnd);
+  const visibleChecklist = showAllWeek ? checklist : checklist.slice(0, 12);
+  function updateChecklistTask(task: GrowingTask, update: CalendarOptions["tasks"][string], feedback: string, announce = setWeeklyMessage) {
+    if (save({ ...options, tasks: { ...options.tasks, [task.id]: { ...options.tasks[task.id], ...update } } }, announce)) {
+      announce(feedback);
+      return true;
+    }
+    return false;
+  }
+  function snooze(task: GrowingTask, announce = setWeeklyMessage) {
+    const date = snoozeCalendarTask(task, today, options);
+    if (date && updateChecklistTask(task, { date }, `Snoozed until ${shortDate(date)}.`, announce) && announce === setWeeklyMessage) {
+      checklistRef.current?.querySelector("summary")?.focus();
+    }
   }
   const selectedVisible = visibleTasks.filter(t => selectedTaskIds.includes(t.id));
   const allSelected = visibleTasks.length > 0 && selectedVisible.length === visibleTasks.length;
@@ -147,17 +163,19 @@ export default function GrowingCalendar({
       setMessage(`${selectedVisible.length} tasks removed from your calendar.`);
     }
   }
-  function save(next: CalendarOptions) {
+  function save(next: CalendarOptions, announce = setMessage) {
     try {
+      next = keepSavedCalendarTaskDetails(plants, options, next);
       localStorage.setItem(
         `garden-os-calendar-${userId}`,
         JSON.stringify(next),
       );
       setOptions(next);
-      setMessage("");
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("garden-os-data-change"));
+      announce("");
       return true;
     } catch {
-      setMessage(
+      announce(
         "Could not save calendar changes in this browser. Try exporting your vault to keep a backup.",
       );
       return false;
@@ -194,7 +212,7 @@ export default function GrowingCalendar({
           eyebrow={`${location || "Your growing year"} · ${year}`}
           description="Care reminders and upcoming sowing, planting, and harvest tasks, all in one place."
         />
-        <details className="calendar-focus">
+        <details className="calendar-focus" ref={checklistRef}>
           <summary className="calendar-disclosure-summary">
             <span className="calendar-disclosure-summary-content">
               <span className="calendar-disclosure-label">Next steps</span>
@@ -205,17 +223,53 @@ export default function GrowingCalendar({
             </span>
           </summary>
           <div className="calendar-focus-content">
-            <h2 id="calendar-focus-title" className="font-serif text-2xl">Today & this week</h2>
-            <p className="seasonal-muted mt-2 text-sm">Open a task for its instructions and timing. Suggested dates are flexible planning targets.</p>
-            <div className="mt-5 grid gap-6 lg:grid-cols-2">
-              <section><h3 className="mb-3 text-lg font-semibold">Today · {focus.today.length}</h3>
-                {focus.today.length ? <CalendarTaskCards options={options} tasks={focus.today} onOpen={setDetailId} /> : <p className="seasonal-muted py-4">Nothing scheduled today. Enjoy a little breathing room.</p>}
-              </section>
-              <section><h3 className="mb-3 text-lg font-semibold">Coming up this week · {focus.upcoming.length}</h3>
-                {focus.upcoming.length ? <CalendarTaskCards options={options} tasks={focus.upcoming} onOpen={setDetailId} /> : <p className="seasonal-muted py-4">No more tasks scheduled this week.</p>}
-              </section>
-            </div>
-            {!!focus.review.length && <details className="mt-5 border-t pt-4"><summary className="cursor-pointer text-sm font-semibold">Review earlier tasks · {focus.review.length}</summary><p className="seasonal-muted my-3 text-sm">These dates have passed. Check whether each task still applies, then reschedule it or mark it not needed. A past date alone does not mean a plant is at risk.</p><CalendarTaskCards options={options} tasks={focus.review} onOpen={setDetailId} /></details>}
+            <section aria-labelledby="calendar-focus-title">
+              <h2 id="calendar-focus-title" className="font-serif text-2xl">Today &amp; this week</h2>
+              <p className="seasonal-muted mt-2 text-sm">{shortDate(today)} – {shortDate(weekEnd)}. Suggestions are optional; save the ones you want to keep.</p>
+              {!checklist.length && <p className="seasonal-muted mt-4 text-sm">Nothing on your checklist this week. Add a task, or add plants to get suggestions.</p>}
+              {!!checklist.length && <ul className="mt-3 divide-y divide-[var(--border)]">
+                {visibleChecklist.map(task => {
+                  const saved = savedIds.has(task.id);
+                  const names = taskSpaceNames(task, spaces);
+                  const daysBefore = saved ? taskReminderDays(options, task.id) : null;
+                  const snoozeDate = snoozeCalendarTask(task, today, options);
+                  const taskLabel = task.plant === "Personal task" ? task.title : `${task.title} for ${task.plant}`;
+                  return <li className="py-3" key={task.id} data-calendar-weekly-task={task.id}>
+                    <p className="seasonal-muted text-sm">
+                      <span className="font-semibold">{saved ? "Saved task" : "Suggestion"}</span> · <time dateTime={task.date}>{shortDate(task.date)}</time>
+                      {task.status && (task.status === "done" ? " · Completed" : " · Not needed")}
+                    </p>
+                    <button className="seasonal-link min-h-11 text-left font-semibold" type="button" onClick={() => setDetailId(task.id)}>{task.title}</button>
+                    {task.plant !== "Personal task" && <p className="seasonal-muted text-sm">{task.plant}{names.length ? ` · ${names.join(" · ")}` : ""}</p>}
+                    {!task.status && daysBefore !== null && <p className="seasonal-muted text-sm">Reminder · {shortDate(shiftDay(task.date, -daysBefore))}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      {!task.status && !saved && <button type="button" className="seasonal-outline min-h-11 rounded-lg border px-3" aria-label={`Save ${taskLabel}`} onClick={event => {
+                        if (updateChecklistTask(task, {
+                          saved: true,
+                          reminderDaysBefore: options.tasks[task.id]?.reminderDaysBefore ?? null,
+                          savedDetails: calendarTaskDetails(task),
+                        }, "Task saved to Calendar.")) event.currentTarget.closest("li")?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+                      }}>Save task</button>}
+                      {task.status === "skipped"
+                        ? <button type="button" className="seasonal-link min-h-11" aria-label={`Undo not needed for ${taskLabel}`} onClick={() => updateChecklistTask(task, { status: undefined }, "Task restored.")}>Undo</button>
+                        : <label className="flex min-h-11 items-center gap-2">
+                          <input type="checkbox" className="size-5" aria-label={saved ? `Complete ${task.title}` : `Complete ${taskLabel}`} checked={task.status === "done"} onChange={event => updateChecklistTask(task, { status: event.target.checked ? "done" : undefined }, event.target.checked ? "Task marked complete." : "Completion undone.")}/>
+                          Complete
+                        </label>}
+                      {!task.status && snoozeDate && <button type="button" className="seasonal-link min-h-11" aria-label={`Snooze ${taskLabel} 1 week`} onClick={() => snooze(task)}>Snooze 1 week</button>}
+                      {!task.status && !snoozeDate && options.tasks[task.id]?.dueDate && <span className="seasonal-muted">Snoozing would pass your deadline.</span>}
+                    </div>
+                  </li>;
+                })}
+              </ul>}
+              {checklist.length > 12 && <button type="button" className="seasonal-outline min-h-11 rounded-lg border px-3" aria-expanded={showAllWeek} onClick={() => setShowAllWeek(!showAllWeek)}>{showAllWeek ? "Show fewer tasks" : `Show all ${checklist.length} tasks`}</button>}
+            </section>
+            {!!focus.review.length && <details className="mt-5 border-t pt-4">
+              <summary className="min-h-11 cursor-pointer text-sm font-semibold">Review earlier tasks · {focus.review.length}</summary>
+              <p className="seasonal-muted my-3 text-sm">These are tasks and reminders you saved whose dates have passed. Reschedule them or mark them not needed.</p>
+              <CalendarTaskCards options={options} tasks={focus.review} onOpen={setDetailId} />
+            </details>}
+            <p role="status" className={weeklyMessage ? "mt-3 text-sm" : "sr-only"}>{weeklyMessage}</p>
           </div>
         </details>
       </div>
@@ -228,6 +282,7 @@ export default function GrowingCalendar({
               setDayOpen(false);
               setSelectedTaskIds([]);
               setView("week");
+              if (checklistRef.current) checklistRef.current.open = true;
               setSelectedDay(null);
               setYear(currentYear);
             }}
@@ -266,7 +321,7 @@ export default function GrowingCalendar({
           )}
         </div>
         <div className="calendar-entry-actions" role="group" aria-label="Calendar actions">
-          <AddTaskButton userId={userId} onSaved={setOptions} announceSaved extraOptions={close => (
+          <AddTaskButton userId={userId} onSaved={next => { setOptions(next); if (checklistRef.current) checklistRef.current.open = true; }} announceSaved extraOptions={close => (
             <div className="calendar-task-options">
               <details>
                 <summary>Plant reminders</summary>
@@ -317,45 +372,6 @@ export default function GrowingCalendar({
         />
       </>}
 
-      {view === "week" && <div className="mt-4 grid gap-4">
-        <section className="seasonal-card rounded-2xl border p-4 sm:p-6" aria-labelledby="calendar-guide-title">
-          <h2 id="calendar-guide-title" className="font-serif text-2xl">Planting guide</h2>
-          <p className="seasonal-muted mt-1 text-sm">{shortDate(today)} – {shortDate(weekEnd)}</p>
-          {!guideGroups.size && <p className="seasonal-muted mt-3 text-sm">No new planting or care suggestions for your saved crops this week.</p>}
-          {[...guideGroups].map(([key, group]) => (
-            <details key={key} className="mt-3 rounded-xl border border-[var(--border)] p-3">
-              <summary className="cursor-pointer font-semibold">
-                {group[0].title} · {group.map(task => task.plant).join(", ")}
-                <span className="seasonal-muted ml-2 text-sm font-normal">{shortDate(group[0].date)}</span>
-              </summary>
-              {group.map(task => <div key={task.id} className="mt-3 border-t border-[var(--border)] pt-3">
-                <h3 className="font-semibold">{task.plant}</h3>
-                <p className="seasonal-muted my-2 text-sm">{task.detail}</p>
-                <div className="flex flex-wrap gap-3">
-                  <button type="button" className="seasonal-button min-h-11 rounded-lg px-3" onClick={() => taskChange(task.id, { saved: true, reminderDaysBefore: null })}>Add to calendar</button>
-                  <button type="button" className="seasonal-link min-h-11" onClick={() => setDetailId(task.id)}>Task details</button>
-                </div>
-              </div>)}
-            </details>
-          ))}
-        </section>
-        <section className="seasonal-card rounded-2xl border p-4 sm:p-6" aria-labelledby="calendar-personal-title">
-          <h2 id="calendar-personal-title" className="font-serif text-2xl">My tasks</h2>
-          {!personalTasks.length && <p className="seasonal-muted mt-3 text-sm">Add a task or save a suggestion from the planting guide.</p>}
-          {personalTasks.map(task => {
-            const daysBefore = taskReminderDays(options, task.id);
-            return <div key={task.id} className="mt-3 flex items-start gap-3 border-t border-[var(--border)] pt-3">
-              <input className="mt-2 size-5 shrink-0" type="checkbox" aria-label={`Complete ${task.title}`} checked={task.status === "done"} onChange={event => taskChange(task.id, { status: event.target.checked ? "done" : undefined })} />
-              <div>
-                <button type="button" className="seasonal-link text-left font-semibold" onClick={() => setDetailId(task.id)}>{task.title}{task.plant !== "Personal task" && ` · ${task.plant}`}</button>
-                <p className="seasonal-muted text-sm">{shortDate(task.date)}{task.status === "skipped" ? " · Not needed" : task.date < today && !task.status ? " · Overdue" : ""}</p>
-                {!task.status && daysBefore !== null && <p className="seasonal-muted text-sm">Reminder · {shortDate(shiftDay(task.date, -daysBefore))}</p>}
-              </div>
-            </div>;
-          })}
-          {message && <p role="status" className="mt-3 text-sm">{message}</p>}
-        </section>
-      </div>}
       {userId !== "guest" && <WeeklyEmail guest={false} gardens={gardens} gardenId={garden?.id || ""} />}
 
       {!plants.length && <section className="seasonal-card my-6 rounded-2xl border p-5 sm:p-7" aria-labelledby="calendar-start-title">
@@ -399,7 +415,16 @@ export default function GrowingCalendar({
               },
             ]}
           />
-          <p className="seasonal-muted mt-3 text-sm">Location is optional. Set your own frost dates below to adjust planting recommendations. These dates are planning estimates, not a local weather forecast.</p>
+          <p className="seasonal-muted mt-3 text-sm">These dates are planning estimates, not a weather forecast. Your saved dates stay in place unless you change them.</p>
+          {growingLocation && <div className="mt-3">
+            {growingLocation.lastSpringFrost && growingLocation.firstFallFrost ? <>
+              <p className="seasonal-muted text-sm">Estimates for {growingLocation.place}: {shortDate(`${year}-${growingLocation.lastSpringFrost}`)} in spring and {shortDate(`${year}-${growingLocation.firstFallFrost}`)} in fall.</p>
+              <button type="button" className="seasonal-outline mt-2 min-h-11 rounded-xl border px-4" onClick={() => {
+                const {lastSpringFrost,firstFallFrost}=growingLocation;
+                if(lastSpringFrost && firstFallFrost && save({...options,lastFrost:lastSpringFrost,firstFrost:firstFallFrost})) setMessage("Calendar planning dates updated. Saved reminders were not changed.");
+              }}>Use these frost estimates</button>
+            </> : <p className="seasonal-muted text-sm">No reliable annual frost dates were found for {growingLocation.place}. Your current dates have not changed.</p>}
+          </div>}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-bold">
               Spring frost planning date
@@ -429,8 +454,7 @@ export default function GrowingCalendar({
             </label>
           </div>
           <p className="seasonal-muted mt-3 text-xs">
-            May 15 and October 15 are adjustable planning anchors, not
-            guaranteed frost dates. Past-only and “Not Growing Again” entries
+            Calendar dates are adjustable and frost can occur outside the estimate. Past-only and “Not Growing Again” entries
             are excluded by default.
           </p>
           <h3 className="mt-6 text-base font-semibold">Plants in your plan</h3>
@@ -543,7 +567,7 @@ export default function GrowingCalendar({
       {detailTask && timing && <Dialog title={detailTask.title} onClose={() => setDetailId(null)}>
         {dayOpen && <button type="button" className="seasonal-link mb-3 min-h-11" onClick={() => setDetailId(null)}>← Back to tasks</button>}
         <p className="text-lg font-semibold">{detailTask.plant}</p>
-        <p className="seasonal-muted mt-2 text-sm">{(detailTask.id.startsWith("custom|") || options.tasks[detailTask.id]?.saved) ? "You saved this task." : "Suggested from your saved plants and calendar planning dates. Check plant stage and local conditions before acting."}</p>
+        <p className="seasonal-muted mt-2 text-sm">{savedIds.has(detailTask.id) ? "You saved this task." : "Suggested from your saved plants and calendar planning dates. Check plant stage and local conditions before acting."}</p>
         <dl className="my-5 grid gap-4 sm:grid-cols-2">
           <div><dt className="text-xs font-semibold">Scheduled for</dt><dd>{detailTask.date}</dd></div>
           <div><dt className="text-xs font-semibold">Time needed</dt><dd>{timing.duration}</dd></div>
@@ -554,6 +578,7 @@ export default function GrowingCalendar({
           {detailTask.status ? <><span>{detailTask.status === "done" ? "Completed" : "Not needed"}</span><button type="button" className="seasonal-outline min-h-11 rounded-lg border px-4" onClick={() => taskChange(detailTask.id, { status: undefined })}>Undo</button></> : <>
             <button type="button" className="seasonal-button min-h-11 rounded-lg px-4" onClick={() => { taskChange(detailTask.id, { status: "done" }); }}>Mark done</button>
             <button type="button" className="seasonal-outline min-h-11 rounded-lg border px-4" onClick={() => { taskChange(detailTask.id, { status: "skipped" }); }}>Not needed</button>
+            {snoozeCalendarTask(detailTask, today, options) && <button type="button" className="seasonal-link min-h-11" onClick={() => snooze(detailTask,setMessage)}>Snooze 1 week</button>}
           </>}
           <button type="button" className="seasonal-link min-h-11" onClick={() => { setDetailId(null); setEditingTaskId(detailTask.id); setEditTitle(detailTask.title); setEditDetail(detailTask.detail); setEditDate(detailTask.date); }}>Edit instructions</button>
         </div>
@@ -567,7 +592,7 @@ export default function GrowingCalendar({
           if (save({ ...options, tasks: { ...options.tasks, [detailTask.id]: { ...options.tasks[detailTask.id], date, dueDate, minutes, reminderDaysBefore } } })) setMessage("Task timing saved.");
         }}>
           <label className="grid gap-2 text-sm">Reschedule<input name="date" type="date" required defaultValue={detailTask.date} className="seasonal-input rounded-lg border p-3" /></label>
-          {(detailTask.id.startsWith("custom|") || options.tasks[detailTask.id]?.saved) && <label className="grid gap-2 text-sm">Phone reminder
+          {savedIds.has(detailTask.id) && <label className="grid gap-2 text-sm">Phone reminder
             <select name="reminder" aria-label="Phone reminder" defaultValue={taskReminderDays(options, detailTask.id) ?? "none"} className="seasonal-input rounded-lg border p-3">
               <option value="none">No reminder</option><option value="0">On the scheduled date</option><option value="1">One day before</option>
             </select>
@@ -580,12 +605,13 @@ export default function GrowingCalendar({
         {message && <p role="status" className="mt-3 text-sm">{message}</p>}
       </Dialog>}
 
-      <WeeklyBriefing
-        guest={userId === "guest"}
-        garden={garden}
-        options={options}
-        onSave={save}
-      />
+      {userId === "guest" && gardens.length === 0 && plants.length === 0 ? (
+        <section className="weekly-briefing seasonal-card p-5" aria-labelledby="weekly-priorities-empty">
+          <h2 id="weekly-priorities-empty" className="seasonal-heading text-xl font-bold">Weekly garden priorities</h2>
+          <p className="seasonal-muted mt-2">Set a growing location and add a plant when you’re ready for more useful weekly guidance.</p>
+          <button type="button" className="seasonal-outline mt-3 min-h-11 rounded-xl border px-4" onClick={onAddPlant}>Start your garden</button>
+        </section>
+      ) : <WeeklyBriefing guest={userId === "guest"} garden={garden} options={options} onSave={save} />}
       <p className="seasonal-muted mt-6 text-xs leading-6">
         Planning guidance:{" "}
         <a

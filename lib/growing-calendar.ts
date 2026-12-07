@@ -15,7 +15,7 @@ export type CalendarOptions = {
   lastFrost: string;
   firstFrost: string;
   plants: Record<string, { included?: boolean; mode?: "indoor" | "outdoor" }>;
-  tasks: Record<string, { status?: "done" | "skipped"; date?: string; hidden?: boolean; title?: string; detail?: string; minutes?: number; dueDate?: string; saved?: boolean; reminderDaysBefore?: 0 | 1 | null }>;
+  tasks: Record<string, { status?: "done" | "skipped"; date?: string; hidden?: boolean; title?: string; detail?: string; minutes?: number; dueDate?: string; saved?: boolean; reminderDaysBefore?: 0 | 1 | null; savedDetails?: Pick<GrowingTask, "date" | "title" | "plant" | "detail" | "plantIds"> }>;
 };
 export type GrowingTask = {
   id: string;
@@ -109,11 +109,11 @@ export function buildGrowingTasks(
       if (change?.hidden) return;
       result.push({
         id,
-        date: change?.date || date,
-        title: change?.title ?? title,
-        plant: name,
-        plantIds: group.map((p) => p.id),
-        detail: change?.detail ?? (detail + (varieties ? ` Varieties: ${varieties}.` : "")),
+        date: change?.date || change?.savedDetails?.date || date,
+        title: change?.title ?? change?.savedDetails?.title ?? title,
+        plant: change?.savedDetails?.plant ?? name,
+        plantIds: change?.savedDetails?.plantIds ?? group.map((p) => p.id),
+        detail: change?.detail ?? change?.savedDetails?.detail ?? (detail + (varieties ? ` Varieties: ${varieties}.` : "")),
         status: change?.status,
       });
     };
@@ -355,6 +355,16 @@ export function buildGrowingTasks(
       status: change?.status,
     });
   }
+  // Once the user saves a suggestion, keep its meaning and timing even if a
+  // subsequent frost/plant preference changes its generated ID.
+  const generatedIds = new Set(result.map(task => task.id));
+  for (const [id, change] of Object.entries(options.tasks)) {
+    const saved = change.savedDetails;
+    if (!change.saved || !saved || change.hidden || !id.startsWith(`${year}|`) || generatedIds.has(id)) continue;
+    if (!validCalendarDate(change.date || saved.date) || typeof saved.plant !== "string" || typeof saved.title !== "string" || typeof saved.detail !== "string") continue;
+    const plantIds = Array.isArray(saved.plantIds) ? saved.plantIds.filter(id => typeof id === "string") : undefined;
+    result.push({ id, date: change.date || saved.date, title: change.title ?? saved.title, plant:saved.plant, plantIds, detail:change.detail ?? saved.detail, status:change.status });
+  }
   return result.sort(
     (a, b) => a.date.localeCompare(b.date) || a.plant.localeCompare(b.plant),
   );
@@ -391,15 +401,7 @@ export function reminderSnapshot(
   options: CalendarOptions,
   today = localDay(),
 ) {
-  const year = Number(today.slice(0, 4));
-  const years = new Set([
-    year,
-    year + 1,
-    ...(options.reminders || []).map((r) =>
-      Number((options.tasks[r.id]?.date || r.date).slice(0, 4)),
-    ),
-  ]);
-  return [...years]
+  return calendarTaskYears(options, today)
     .flatMap((y) => buildGrowingTasks(plants, y, options))
     .filter((task) => !task.status)
     .flatMap(({ id, date, title, plant }) => {
@@ -408,6 +410,42 @@ export function reminderSnapshot(
       const reminderDate = shiftDay(date, -daysBefore);
       return reminderDate >= today ? [{ id, date: reminderDate, title, plant }] : [];
     });
+}
+
+export function calendarTaskDetails(task: GrowingTask) {
+  return {date:task.date,title:task.title,plant:task.plant,detail:task.detail,plantIds:task.plantIds};
+}
+
+export function keepSavedCalendarTaskDetails(
+  plants: VaultPlant[], previous: CalendarOptions, next: CalendarOptions,
+): CalendarOptions {
+  if (previous.lastFrost === next.lastFrost && previous.firstFrost === next.firstFrost && previous.plants === next.plants) return next;
+  const legacy = new Set(Object.keys(next.tasks).filter(id => {
+    const state = next.tasks[id];
+    return state.saved && !state.hidden && !state.savedDetails && /^\d{4}\|/.test(id);
+  }));
+  if (!legacy.size) return next;
+  const tasks = {...next.tasks};
+  const years = new Set([...legacy].map(id => Number(id.slice(0,4))));
+  for (const year of years) for (const task of buildGrowingTasks(plants, year, previous)) {
+    if (legacy.has(task.id)) tasks[task.id] = {...tasks[task.id],savedDetails:calendarTaskDetails(task)};
+  }
+  return {...next,tasks};
+}
+
+function validCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function changedCalendarSourceYears(options: Pick<CalendarOptions, "tasks">, destinationYear?: number) {
+  return Object.entries(options.tasks).flatMap(([id, change]) => {
+    const sourceYear = Number(id.split("|")[0]);
+    const date = change.date || change.savedDetails?.date || "";
+    return sourceYear >= 1 && sourceYear <= 9999 && Number.isInteger(sourceYear) && validCalendarDate(date) &&
+      (destinationYear === undefined || date.startsWith(`${destinationYear}-`)) ? [sourceYear] : [];
+  });
 }
 
 /** Include saved task years so overdue and far-future personal tasks remain accessible. */
@@ -420,6 +458,7 @@ export function calendarTaskYears(
     ...new Set([
       year,
       year + 1,
+      ...changedCalendarSourceYears(options),
       ...(options.reminders ?? []).map((r) =>
         Number((options.tasks[r.id]?.date || r.date).slice(0, 4)),
       ),

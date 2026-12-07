@@ -18,8 +18,10 @@ try {
   await page.getByRole('heading', { name: 'Keep your garden safe' }).waitFor();
   await page.getByRole('button', { name: /^(Try it as a guest|Continue as guest)$/, exact: true }).click();
   await page.getByRole('button', { name: 'My Gardens', exact: true }).click();
+  await page.getByRole('button', { name: '+ New Garden', exact: true }).click();
   await page.getByLabel('Garden Name', { exact: true }).fill('Guest vegetable garden');
-  await page.getByRole('button', { name: 'Save Garden', exact: true }).click();
+  await page.getByRole('button', { name: 'Next: Add a growing space', exact: true }).click();
+  await page.getByRole('button', { name: 'Save garden only', exact: true }).click();
   await page.getByRole('button', { name: '+ Add Growing Space' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Guest tomato bed');
   await page.getByLabel('Length (feet)', { exact: true }).fill('4');

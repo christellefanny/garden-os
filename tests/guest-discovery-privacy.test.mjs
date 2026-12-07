@@ -64,6 +64,7 @@ test('discovery asks visitors to find their growing zone', () => {
   storage();
   const { default: GuestPlantingNow } = compile('components/GuestPlantingNow.tsx', {
     '@/lib/planting-now': plantingNow,
+    '@/lib/planting-location-store': { usePlantingLocation: () => undefined },
   });
   const html = renderToStaticMarkup(React.createElement(GuestPlantingNow));
   assert.match(html, />Find my growing zone<\/button>/);
