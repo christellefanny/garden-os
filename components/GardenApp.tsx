@@ -130,6 +130,15 @@ export default function GardenApp() {
     try {
       const saved = readGuest();
       localStorage.setItem("garden-os-guest-active", "true");
+      if (!guest) {
+        // A signed-out page can still have the previous workspace's URL (for
+        // example, after signing out from Settings). Fresh guest entry starts at Home.
+        const url = new URL(window.location.href);
+        for (const key of ["view", "garden", "brief"]) url.searchParams.delete(key);
+        if (url.hash === "#planner-preview") url.hash = "";
+        if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
       setGuest(saved); setAccountForm(false);
       setGuestWarning(!localStorage.getItem("garden-os-guest-warning-seen"));
     } catch { setAuthError("Browser storage is unavailable. Enable site storage to save guest work, or sign in."); }
