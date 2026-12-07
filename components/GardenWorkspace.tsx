@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import Dialog from "@/components/ui/Dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,6 +12,7 @@ import { transact } from "@/lib/photo-local";
 import { uploadCloudEntry, type PhotoEntry } from "@/lib/photo-cloud";
 import InteriorHeader from "@/components/InteriorHeader";
 import GardenCollection from "@/components/GardenCollection";
+import { replayFrost } from "@/lib/replay-frost";
 import SpacePortrait from "@/components/SpacePortrait";
 import LegacySpaces from "@/components/LegacySpaces";
 import { connectGardenPlants } from "@/lib/connected-garden";
@@ -828,6 +830,7 @@ export default function GardenWorkspace({
                 onOpen={openGarden}
                 onNew={() => setGardenForm("new")}
               />}
+              {loaded && !gardenPageId && !gardens.length && <p className="seasonal-muted mt-3 text-sm">Not ready to add a garden? <Link href="/season-replay-preview" className="seasonal-link inline-flex min-h-11 items-center font-semibold underline">Try the sample Bed Replay</Link>.</p>}
               {gardenPageId && garden && <div
                 className={
                   vaultOpen || layoutOpen || calendarOpen
@@ -936,6 +939,7 @@ export default function GardenWorkspace({
                         ? guestMode ? "Add your first bed or container. Your spaces and plants are saved in this browser." : "Add your first bed or container. Your spaces and plant records will stay together in your account."
                         : "Create a garden to start planning your beds and containers."}
                     </p>
+                    <Link href="/season-replay-preview" className="seasonal-link mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline">Try the sample Bed Replay</Link>
                   </div>
                 )}
                 <div className="growing-space-grid">
@@ -1107,6 +1111,11 @@ export default function GardenWorkspace({
               space={opened}
               vault={vault}
               gardenName={garden?.name ?? ""}
+              gardenYear={garden?.year}
+              userId={userId}
+              replayRegion={/\bPlainfield\s*,?\s+(?:IL|Illinois)\b/i.test(garden?.location ?? "") ? "northern-il" : undefined}
+              springFrost={replayFrost(userId,growingLocation?.lastSpringFrost)}
+              fallFrost={replayFrost(userId,growingLocation?.firstFallFrost,'fall')}
               busy={busy}
               initialSpacing={plantSpacing}
               initialCrop={plannerCrop}
@@ -1116,6 +1125,11 @@ export default function GardenWorkspace({
                 setEditor(opened.id);
               }}
               onSave={(details) => saveDetails(opened, details)}
+              onSavePins={(seasonPins) => {
+                const {id:_id,garden_id:_gardenId,updated_at:_updated,...input}=opened;
+                void _id; void _gardenId; void _updated;
+                return saveSpace({...input,notes:JSON.stringify({...readDetails(opened.notes),seasonPins})},opened);
+              }}
             />
           )}
           {planner && (

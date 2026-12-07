@@ -39,10 +39,11 @@ export function validCloudPhoto(value: unknown, userId: string): value is CloudP
   return true;
 }
 
-export async function photoRequest(client: SupabaseClient, method: string, body?: unknown): Promise<{ records?: PhotoRecord[]; record?: PhotoRecord; uploads?: { path: string; token: string }[] }> {
+export async function photoRequest(client: SupabaseClient, method: string, body?: unknown, scope?:{garden:string;space:string}): Promise<{ records?: PhotoRecord[]; record?: PhotoRecord; uploads?: { path: string; token: string }[] }> {
   const { data } = await client.auth.getSession();
   if (!data.session) throw new Error('Sign in to back up your pictures.');
-  const response = await fetch('/api/photos', { method, headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), cache: 'no-store', signal: AbortSignal.timeout(60000) });
+  const query=scope ? '?'+new URLSearchParams({memoryGarden:scope.garden,memorySpace:scope.space}) : '';
+  const response = await fetch('/api/photos'+query, { method, headers: { Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), cache: 'no-store', signal: AbortSignal.timeout(60000) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Photo sync is unavailable. Your device copy is safe.');
   return result;

@@ -7,7 +7,9 @@ const user = {
   email: "garden@example.test",
   email_confirmed_at: new Date().toISOString(),
 };
-const token = [
+const two=process.env.SEASON_FIXTURE_TWO_ACCOUNTS==="1";
+const other={...user,id:"a0a0a0a0-0000-4000-8000-000000000002",email:"other@example.test"};
+const makeToken=(user)=>[
   "eyJhbGciOiJIUzI1NiJ9",
   Buffer.from(
     JSON.stringify({
@@ -54,6 +56,13 @@ const server = http.createServer(async (req, res) => {
     payload = JSON.parse(body || "{}");
   } catch {}
   const u = new URL(req.url, "http://localhost");
+  const auth=req.headers.authorization?.slice(7);
+  const identity=two&&auth?.split('.')[1] ? (()=>{try{return JSON.parse(Buffer.from(auth.split('.')[1],'base64url').toString()).sub===other.id?other:user;}catch{return user;}})() : user;
+  if(two&&u.pathname==='/control/season-seed'&&req.method==='POST'){
+    gardens=payload.gardens;spaces=payload.spaces;syncedState=payload.syncedState;
+    for(const photo of payload.photos)photoObjects.set(photo.path,{bytes:Buffer.from(photo.base64,'base64'),type:'image/jpeg'});
+    return send(res,200,{ok:true});
+  }
   if (req.method === "OPTIONS") return send(res, 204, null);
   if (u.pathname === "/control/fail") {
     failNext = true;
@@ -85,31 +94,36 @@ const server = http.createServer(async (req, res) => {
       const object=photoObjects.get(decodeURIComponent(u.pathname.slice(downloadPrefix.length)));
       if(!object)return send(res,404,{});res.writeHead(200,{"Content-Type":object.type,"access-control-allow-origin":"*"});return res.end(object.bytes);
     }
+    if(two&&u.pathname===base+"object/"+bucket&&req.method==="DELETE"){
+      for(const path of payload.prefixes??[])photoObjects.delete(path);
+      return send(res,200,[]);
+    }
     return send(res,403,{message:"Private photo"});
   }
   if (u.pathname.startsWith("/auth/v1/token"))
     return send(res, 200, {
-      access_token: token,
+      access_token: makeToken(two&&payload.email===other.email?other:user),
       token_type: "bearer",
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       refresh_token: "fixture-refresh",
-      user,
+      user:two&&payload.email===other.email?other:user,
     });
-  if (u.pathname === "/auth/v1/user") return send(res, 200, user);
+  if (u.pathname === "/auth/v1/user") return send(res, 200, identity);
   if (u.pathname === "/auth/v1/signup")
     return send(res, 200, { user, session: null });
   if (u.pathname === "/auth/v1/logout") return send(res, 204, null);
   if(u.pathname==="/rest/v1/rpc/garden_os_save_state"){
-    const current=syncedState.find(row=>row.key===payload.p_key && row.user_id===user.id);
+    const current=syncedState.find(row=>row.key===payload.p_key && row.user_id===identity.id);
     if((!current&&payload.p_version!==0)||(current&&current.version!==payload.p_version))return send(res,409,{code:"40001",message:"State changed on another device"});
-    const record={user_id:user.id,key:payload.p_key,value:payload.p_value,version:(current?.version??0)+1,updated_at:new Date().toISOString()};
+    const record={user_id:identity.id,key:payload.p_key,value:payload.p_value,version:(current?.version??0)+1,updated_at:new Date().toISOString()};
     syncedState=syncedState.filter(row=>row!==current);syncedState.push(record);return send(res,200,[record]);
   }
   const table = u.pathname.split("/").pop();
   if (!["gardens", "growing_spaces", "garden_os_state"].includes(table)) return send(res, 404, {});
   let list = table === "gardens" ? gardens : table === "garden_os_state" ? syncedState : spaces;
   const matches = (row) =>
+    (!two || (table==="growing_spaces" ? gardens.some(g=>g.id===row.garden_id&&g.user_id===identity.id) : row.user_id===identity.id)) &&
     Array.from(u.searchParams.entries()).every(([key, value]) => {
       if (["select", "order", "limit"].includes(key)) return true;
       if (value.startsWith("eq.")) return String(row[key]) === value.slice(3);
@@ -128,7 +142,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST") {
     const items = (Array.isArray(payload) ? payload : [payload]).map((p) => ({
       id: randomUUID(),
-      user_id: table === "gardens" ? user.id : undefined,
+      user_id: table === "gardens" ? identity.id : undefined,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       ...p,

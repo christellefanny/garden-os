@@ -37,11 +37,14 @@ test('private setup preserves legacy data and enforces two-account ownership des
     await db.exec(`set role authenticated; select set_config('app.uid','${owner}',false);`);
     assert.equal((await db.query('select id from gardens')).rows.length, 1);
     assert.equal((await db.query('select id from growing_spaces')).rows.length, 1);
-    await db.exec("update growing_spaces set notes = 'Owner edit';");
+    const pinNotes=JSON.stringify({garden_os:1,plants:[],entries:[],notes:'Owner edit',seasonPins:[{outcome:'Thrived'}]});
+    await db.query('update growing_spaces set notes=$1 where id=$2',[pinNotes,space]);
+    assert.equal((await db.query('select notes from growing_spaces where id=$1',[space])).rows[0].notes,pinNotes);
     await assert.rejects(db.exec(`update gardens set user_id='${friend}' where id='${garden}'`), /row-level security/);
     await db.exec(`select set_config('app.uid','${friend}',false);`);
     assert.equal((await db.query('select id from gardens')).rows.length, 0);
-    assert.equal((await db.query('select id from growing_spaces')).rows.length, 0);
+    assert.equal((await db.query('select notes from growing_spaces where id=$1',[space])).rows.length, 0);
+    assert.equal((await db.query("update growing_spaces set notes='Other account write' where id=$1 returning id",[space])).rows.length,0);
     await assert.rejects(db.exec(`insert into growing_spaces(garden_id,name) values('${garden}','Unauthorized bed')`), /row-level security/);
     const own = await db.query("insert into gardens(name,year) values('Friend Garden',2027) returning id,user_id");
     assert.equal(own.rows[0].user_id, friend);

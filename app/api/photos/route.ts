@@ -1,5 +1,5 @@
 import { authenticated, adminDatabase } from '@/lib/reminders-server';
-import { PHOTO_BUCKET, PHOTO_LIMIT, PHOTO_TYPES, ownedPhotoId, photoStateKey, validCloudPhoto, type PhotoRecord } from '@/lib/photo-cloud';
+import { PHOTO_BUCKET, PHOTO_LIMIT, PHOTO_TYPES, ownedPhotoId, photoStateKey, validCloudPhoto, inPhotoCollection, type PhotoRecord } from '@/lib/photo-cloud';
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
 async function ownerGarden(auth: NonNullable<Awaited<ReturnType<typeof authenticated>>>, gardenId?: string) {
@@ -17,11 +17,20 @@ export async function GET(request: Request) {
   if (!auth) return json({ error: 'Sign in to sync pictures.' }, 401);
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'Photo cloud storage needs the server connection. Your device pictures remain safe.' }, 503);
   try {
+    const params=new URL(request.url).searchParams;
+    const garden=params.get('memoryGarden'),space=params.get('memorySpace');
+    const scoped=garden!==null||space!==null;
+    if(scoped){
+      if(!garden||!space||garden.length>100||space.length>100||garden==='garden-inspiration'||!await ownerGarden(auth,garden))return json({error:'Garden unavailable.'},404);
+      const bed=await auth.db.from('growing_spaces').select('id').eq('id',space).eq('garden_id',garden).maybeSingle();
+      if(bed.error||!bed.data)return json({error:'Garden unavailable.'},404);
+    }
     const records: PhotoRecord[] = [];
     for (let start = 0; ; start += 500) {
       const { data, error } = await auth.db.from('garden_os_state').select('key,value,version').eq('user_id', auth.user.id).like('key', 'garden-os-photo-%').order('key').range(start, start + 499);
       if (error) throw error;
-      records.push(...data.filter(r => validCloudPhoto(r.value, auth.user.id) && r.key === photoStateKey(auth.user.id, r.value.kind, r.value.id)));
+      records.push(...data.filter(r => validCloudPhoto(r.value, auth.user.id) && r.key === photoStateKey(auth.user.id, r.value.kind, r.value.id) && (!scoped ||
+        (r.value.kind==='entry' && inPhotoCollection(r.value,auth.user.id,undefined,garden!) && (!r.value.spaceId||r.value.spaceId===space)))));
       if (data.length < 500) break;
     }
     const bucket = adminDatabase().storage.from(PHOTO_BUCKET);
