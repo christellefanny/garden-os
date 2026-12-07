@@ -16,13 +16,19 @@ try{
   await page.keyboard.press('Enter');
   assert.equal(new URL(page.url()).hash,'#planner-preview');
   const preview=page.getByRole('region',{name:'See what you can plan',exact:true});
-  await preview.getByRole('img',{name:/Sample layout/}).waitFor();
+  const diagram=preview.getByRole('img',{name:/tomatoes and basil in an eight by four foot bed/i});
+  await diagram.waitFor();
+  assert.equal(await diagram.locator('text').filter({hasText:/^Tomatoes$/}).count(),1);
+  assert.equal(await diagram.locator('text').filter({hasText:/^Basil$/}).count(),1);
+  const previewCta=preview.getByRole('button',{name:'Try it with your own garden',exact:true});
+  await previewCta.waitFor();
   await preview.getByRole('list',{name:'Example spring garden schedule'}).waitFor();
   assert.ok(await preview.getByText('Estimated last spring frost',{exact:true}).isVisible());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.evaluate(()=>localStorage.getItem('garden-os-guest-active')),null);
   if(width===390){
-   await cta.click();
+   await previewCta.focus();
+   await page.keyboard.press('Enter');
    await page.getByRole('button',{name:'Continue as guest',exact:true}).click();
    assert.equal(await preview.count(),0);
    const nav=page.getByRole('navigation',{name:'Garden Atelier navigation'});

@@ -27,3 +27,11 @@
 .schedule strong {font-size:.93rem;line-height:1.3}
 .schedule small {margin-top:3px;font-size:.75rem;color:var(--muted)}
 @media(max-width:660px){.panels{grid-template-columns:minmax(0,1fr)}}
+
+.canvas .crop {font-size:17px;font-weight:700}
+.plantStem {stroke:var(--primary);fill:none;stroke-width:2;stroke-linecap:round}
+.tomato {fill:#c97a5f;stroke:#774937;stroke-width:1.4}
+.basil {fill:#8daa80;stroke:var(--primary);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.actions {margin-top:20px;display:flex;justify-content:center}
+.actions button {max-width:100%;text-align:center}
+.actions button:focus-visible {outline:2px solid var(--primary);outline-offset:4px}
