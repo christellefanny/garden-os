@@ -1,0 +1,260 @@
+/* ==========================================================================
+   Garden Atelier — Seasonal Appearance Tokens
+   Usage: <html data-season="spring"> (spring | summer | fall | winter)
+   ========================================================================== */
+
+:root,
+[data-season="spring"] {
+  /* Spring: Dewy Lavender & Soft Pear (Light Sidebar Mode) */
+  --season-mode: light;
+
+  /* Surfaces */
+  --bg-canvas: #FAF9F6;              /* Crisp morning ivory */
+  --bg-surface: #FFFFFF;             /* Elevated card background */
+  --bg-surface-subtle: #F3EFF5;      /* Soft lavender-mist card tint */
+  --bg-sidebar: #F2EDF5;             /* Airy dewy-lavender rail */
+  --border-sidebar: #E2D9E7;
+  --border-subtle: #E8E3EA;
+
+  /* Typography */
+  --text-primary: #2D2633;           /* Deep charcoal-plum ink */
+  --text-secondary: #63596B;
+  --text-muted: #8E8396;
+  --text-sidebar: #382E40;           /* Dark ink for light sidebar */
+  --text-sidebar-muted: #6E6178;
+
+  /* Brand & Interactive Accents */
+  --accent-primary: #7B946B;         /* Tender pear / shoot green */
+  --accent-primary-hover: #688059;
+  --accent-primary-text: #FFFFFF;
+  --accent-secondary: #C49BB3;       /* Blossom rosewater */
+
+  /* Pills, Badges & Active States */
+  --nav-active-bg: #E3ECD9;          /* Soft pear highlight pill */
+  --nav-active-text: #2F4225;
+  --pill-bg: #EFE5F2;                /* Lilac-lavender badge */
+  --pill-text: #563D63;
+  --pill-secondary-bg: #E6EFE0;
+  --pill-secondary-text: #3B522F;
+
+  /* Botanical Corner Artwork Hook */
+  --sidebar-botanical-image: url('/assets/botanicals/spring-tulips-blossom.webp');
+  --sidebar-botanical-opacity: 0.92;
+}
+
+[data-season="summer"] {
+  /* Summer: Warm Linen & Bright Coral (Light Sidebar Mode) */
+  --season-mode: light;
+
+  /* Surfaces */
+  --bg-canvas: #FCF8F2;              /* Sun-warmed cream */
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F7EFE4;      /* Warm sunlit linen tint */
+  --bg-sidebar: #F6ECE0;             /* Light peach-linen rail */
+  --border-sidebar: #E8D9C6;
+  --border-subtle: #EDE2D3;
+
+  /* Typography */
+  --text-primary: #2E2923;           /* Warm espresso-charcoal */
+  --text-secondary: #665B4F;
+  --text-muted: #918475;
+  --text-sidebar: #383027;           /* Dark ink for light sidebar */
+  --text-sidebar-muted: #706253;
+
+  /* Brand & Interactive Accents */
+  --accent-primary: #E07A5F;         /* Bright sunlit coral-poppy */
+  --accent-primary-hover: #CC674C;
+  --accent-primary-text: #FFFFFF;
+  --accent-secondary: #E6A15C;       /* Warm marigold apricot */
+
+  /* Pills, Badges & Active States */
+  --nav-active-bg: #FADCD2;          /* Soft peach-coral active pill */
+  --nav-active-text: #6E2B19;
+  --pill-bg: #FCE3D8;                /* Apricot-coral badge */
+  --pill-text: #853620;
+  --pill-secondary-bg: #F9EBD2;
+  --pill-secondary-text: #754E14;
+
+  /* Botanical Corner Artwork Hook */
+  --sidebar-botanical-image: url('/assets/botanicals/summer-zinnias-marigold.webp');
+  --sidebar-botanical-opacity: 0.95;
+}
+
+[data-season="fall"] {
+  /* Fall: Harvest Terracotta & Deep Espresso (Dark Sidebar Mode) */
+  --season-mode: dark;
+
+  /* Surfaces */
+  --bg-canvas: #F9F5F0;              /* Warm parchment */
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F2EAE1;
+  --bg-sidebar: #33201E;             /* Deep espresso-plum rail */
+  --border-sidebar: #472E2B;
+  --border-subtle: #E6DCD1;
+
+  /* Typography */
+  --text-primary: #2C211E;
+  --text-secondary: #63514B;
+  --text-muted: #8F7C75;
+  --text-sidebar: #F7EFEA;           /* Crisp ivory ink for dark sidebar */
+  --text-sidebar-muted: #C2AFA6;
+
+  /* Brand & Interactive Accents */
+  --accent-primary: #B55438;         /* Harvest terracotta / russet */
+  --accent-primary-hover: #9C442B;
+  --accent-primary-text: #FFFFFF;
+  --accent-secondary: #C8843B;       /* Warm ochre */
+
+  /* Pills, Badges & Active States */
+  --nav-active-bg: #B55438;          /* Solid terracotta pill in dark rail */
+  --nav-active-text: #FFFFFF;
+  --pill-bg: #F3E0D8;
+  --pill-text: #7A321D;
+  --pill-secondary-bg: #F5E8D3;
+  --pill-secondary-text: #754A18;
+
+  /* Botanical Corner Artwork Hook */
+  --sidebar-botanical-image: url('/assets/botanicals/fall-oak-acorns.webp');
+  --sidebar-botanical-opacity: 0.9;
+}
+
+[data-season="winter"] {
+  /* Winter: Evergreen Pine & Slate Frost (Dark Sidebar Mode) */
+  --season-mode: dark;
+
+  /* Surfaces */
+  --bg-canvas: #F7F8F6;              /* Crisp conservatory alabaster */
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #EDF0EC;
+  --bg-sidebar: #1D352A;             /* Deep evergreen pine rail */
+  --border-sidebar: #2C4A3C;
+  --border-subtle: #DFE4DE;
+
+  /* Typography */
+  --text-primary: #1F2924;
+  --text-secondary: #52615A;
+  --text-muted: #7F8F87;
+  --text-sidebar: #F4F7F5;           /* Crisp frost ink for dark sidebar */
+  --text-sidebar-muted: #A9B9B1;
+
+  /* Brand & Interactive Accents */
+  --accent-primary: #2B4C3E;         /* Conservatory forest green */
+  --accent-primary-hover: #203A2F;
+  --accent-primary-text: #FFFFFF;
+  --accent-secondary: #647A87;       /* Slate frost blue */
+
+  /* Pills, Badges & Active States */
+  --nav-active-bg: #2E5242;          /* Deep pine active pill in dark rail */
+  --nav-active-text: #FFFFFF;
+  --pill-bg: #E2EAEF;                /* Slate frost badge */
+  --pill-text: #334A57;
+  --pill-secondary-bg: #E3EDE7;
+  --pill-secondary-text: #224033;
+
+  /* Botanical Corner Artwork Hook */
+  --sidebar-botanical-image: url('/assets/botanicals/winter-pine-berries.webp');
+  --sidebar-botanical-opacity: 0.9;
+}
+
+/* Keep the supplied accents for decoration. Use deeper neighboring tones
+   when a button needs white lettering or an accent doubles as small text. */
+:root, html[data-season="spring"] { --accent-ink:#4e6741; --accent-ink-hover:#3b5231; --nav-focus:#4e6741; }
+html[data-season="summer"] { --accent-ink:#a1402b; --accent-ink-hover:#863320; --nav-focus:#a1402b; }
+html[data-season="fall"] { --accent-ink:#a0462d; --accent-ink-hover:#80341f; --nav-focus:#f9e0d2; }
+html[data-season="winter"] { --accent-ink:#2b4c3e; --accent-ink-hover:#203a2f; --nav-focus:#e2eaf0; }
+
+:root[data-season] {
+  --background:var(--bg-canvas); --surface:var(--bg-surface); --surface-alt:var(--bg-surface-subtle);
+  --foreground:var(--text-primary); --muted:var(--text-secondary); --border:var(--border-subtle);
+  --primary:var(--accent-ink); --primary-dark:var(--accent-ink-hover); --primary-soft:var(--pill-bg);
+  --accent:var(--accent-ink); --accent-2:var(--accent-secondary);
+  --atelier-deep:var(--accent-ink); --atelier-dark:var(--accent-ink-hover);
+  --atelier-light:var(--pill-bg); --atelier-tint:var(--accent-secondary);
+  /* These legacy sidebar tokens also power buttons elsewhere in the app. */
+  --sidebar-start:var(--accent-ink); --sidebar-end:var(--accent-ink-hover); --sidebar-ink:var(--accent-primary-text);
+}
+.modern-sidebar {
+  isolation:isolate; background:var(--bg-sidebar); color:var(--text-sidebar);
+  border-right:1px solid var(--border-sidebar); overflow-x:hidden;
+  transition:background-color .25s ease,color .25s ease,border-color .25s ease;
+}
+.modern-sidebar::after {content:none;}
+@media(min-width:801px) and (min-height:720px) {
+  .modern-sidebar::after {
+    content:""; position:absolute; bottom:0; left:0; width:100%; height:clamp(90px,calc(100dvh - 605px),220px);
+    background:var(--sidebar-botanical-image) bottom left / contain no-repeat;
+    opacity:var(--sidebar-botanical-opacity); pointer-events:none; z-index:-1;
+  }
+}
+.modern-sidebar :is(nav button,.sidebar-mobile-plants,.modern-signout) {
+  color:var(--text-sidebar); transition:background-color .25s ease,color .25s ease;
+}
+.modern-sidebar .garden-atelier-brand-tagline {color:var(--text-sidebar-muted);}
+.modern-sidebar nav button.sidebar-secondary-start {border-color:var(--border-sidebar);}
+.modern-sidebar :is(nav button,.sidebar-mobile-plants):hover {
+  background:color-mix(in srgb,var(--nav-active-bg) 56%,var(--bg-sidebar));color:var(--text-sidebar);
+}
+.modern-sidebar :is(nav button,.sidebar-mobile-plants)[aria-current="page"] {
+  background:var(--nav-active-bg);color:var(--nav-active-text);font-weight:600;
+}
+.modern-sidebar :is(button,a):focus-visible {outline:2px solid var(--nav-focus);outline-offset:2px;}
+.modern-card {background:var(--surface);border-color:var(--border);}
+.modern-card h2,.garden-collection-intro h1,.atelier-interior-copy h1 {color:var(--foreground);}
+.modern-theme,.guest-example-badge {background:var(--pill-bg);color:var(--pill-text);}
+.atelier-season-label,.modern-eyebrow {color:var(--accent-ink);}
+@media(max-width:800px) {
+  .modern-sidebar {border-right:0;border-bottom:1px solid var(--border-sidebar);}
+}
+@media(prefers-reduced-motion:reduce) {
+  body,.modern-sidebar,.modern-sidebar :is(nav button,.sidebar-mobile-plants,.modern-signout) {transition:none;}
+}
+
+/* Carry the season into the workspace, while keeping the plants, charts and
+   planting status colors true to their own meaning. */
+:root, html[data-season="spring"] {--workspace-wash:#f5eff6;--workspace-card:#f8f2f8;--workspace-mark:#d8e8cb;--workspace-mark-ink:#354b2c;}
+html[data-season="summer"] {--workspace-wash:#fbebdf;--workspace-card:#fff0e6;--workspace-mark:#f9d9cc;--workspace-mark-ink:#743620;}
+html[data-season="fall"] {--workspace-wash:#f2e5d3;--workspace-card:#fbf0e1;--workspace-mark:#f4e0bc;--workspace-mark-ink:#6e431f;}
+html[data-season="winter"] {--workspace-wash:#e9eff1;--workspace-card:#f0f5f5;--workspace-mark:#e0ece5;--workspace-mark-ink:#284637;}
+:root[data-season] {--workspace-border:color-mix(in srgb,var(--accent-secondary) 20%,var(--border-subtle));}
+.conservatory-content {
+  min-height:100vh;background-color:var(--workspace-wash);
+  background-image:linear-gradient(180deg,transparent 0,var(--bg-canvas) 43rem);
+  transition:background-color .25s ease;
+}
+.conservatory-content :is(.modern-card,.seasonal-card,.interior-toolbar,.corner-library-card,.garden-collection-card,.learning-start) {
+  border-color:var(--workspace-border);
+}
+.conservatory-content :is(.modern-card,.interior-toolbar,.garden-collection-card) {
+  background-color:var(--workspace-card);
+  transition:background-color .25s ease,border-color .25s ease;
+}
+.conservatory-content :is(.calendar-overview-card,.garden-collection-header,.atelier-interior-header,.calendar-planning,.learning-start,.guest-planting-card) {
+  background-color:var(--workspace-card);border-color:var(--workspace-border);
+}
+.conservatory-content .calendar-overview-card .atelier-interior-header {background-color:transparent;}
+.conservatory-content .garden-collection-header-art::after {
+  background:linear-gradient(90deg,var(--workspace-card),transparent 40%);
+}
+.conservatory-content :is(.calendar-focus-count,.garden-year,.guest-example-badge,.atelier-season-label) {
+  width:fit-content;background:var(--pill-bg);color:var(--pill-text);border:1px solid var(--workspace-border);
+  border-radius:999px;padding:.23rem .55rem;
+}
+.conservatory-content :is(.guest-growing-location,.guest-timing-equation) {
+  background:var(--workspace-mark);color:var(--workspace-mark-ink);
+}
+.conservatory-content :is(.guest-example-bed-list button[aria-pressed=true],.collection-tab.is-active,.calendar-view-controls button[aria-pressed=true]) {
+  background:var(--workspace-mark);color:var(--workspace-mark-ink);border-color:var(--workspace-border);
+}
+.conservatory-content .calendar-focus-count {color:var(--pill-text);}
+.conservatory-content .modern-search {background-color:var(--surface);border-color:var(--workspace-border);}
+.conservatory-content .atelier-welcome-banner {border-color:var(--workspace-border);}
+.conservatory-content .atelier-welcome-copy {color:var(--foreground);}
+.conservatory-content input:is([type=checkbox],[type=radio]) {accent-color:var(--accent-ink);}
+@media(max-width:600px) {
+  .conservatory-content .garden-collection-header-art::after {
+    background:linear-gradient(0deg,var(--workspace-card),transparent 60%);
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .conservatory-content,.conservatory-content :is(.modern-card,.interior-toolbar,.garden-collection-card) {transition:none;}
+}

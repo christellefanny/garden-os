@@ -113,3 +113,14 @@
 .undatedProgress{--finish-display:clamp(4.55rem,var(--finish-start),calc(100% - 7.5rem))}
 .undatedProgress .plantingStage{background:linear-gradient(90deg,#3e777a,#719c78,#c5a64c)}
 @media(max-width:380px){.undatedProgress{--finish-display:clamp(4.55rem,var(--finish-start),calc(100% - 6.7rem))}}
+
+/* The card chrome follows the season, not the meaning of a timeline segment. */
+.page[data-workspace] {color:var(--foreground);}
+.page[data-workspace] :is(.intro,.footer,.copy p,.notes,.startHint) {color:var(--muted);}
+.page[data-workspace] :is(.duration,.copy p strong) {color:var(--accent-ink);}
+.page[data-workspace] .row {background:var(--workspace-card);border-color:var(--workspace-border);}
+.page[data-workspace] :is(.search,.filters button,.calculator input) {background:var(--surface);color:var(--foreground);border-color:var(--workspace-border);}
+.page[data-workspace] .filters button[aria-pressed=true] {background:var(--workspace-mark);color:var(--workspace-mark-ink);border-color:var(--accent-ink);}
+.page[data-workspace] .search:focus-within,.page[data-workspace] :is(.calculator input,.filters button,.calendarButton):focus-visible {outline-color:var(--accent-ink);}
+.page[data-workspace] :is(.calendarButton,.frostNote) {background:var(--pill-bg);color:var(--pill-text);border-color:var(--workspace-border);}
+.page[data-workspace] .calendarButton:hover {background:var(--workspace-mark);color:var(--workspace-mark-ink);}

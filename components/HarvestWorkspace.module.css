@@ -10,4 +10,3 @@
 .locationText small,.edit {font-size:.78rem}
 .edit {margin-left:5px;color:var(--primary)}
 @media(max-width:520px){.context{align-items:stretch}.location{width:100%}.edit{margin-left:auto}}
-.workspace :global(.sidebar-mobile-plants[aria-current="page"]) {background:#fff8eb;color:var(--atelier-dark);font-weight:650}
