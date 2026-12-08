@@ -61,3 +61,10 @@
 .dateField{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;font-size:.78rem;margin:.35rem 0}
 .dateField input{min-height:38px;background:#fffdf7;color:#263a2e;border:1px solid #a9a596;border-radius:.3rem}
 .art[data-art-stage=portrait] .seedArt,.art[data-art-stage=portrait] .matureArt[data-show-portrait=true]{opacity:.69;transform:scale(.78);filter:saturate(.68)}
+
+.savedDateLink{color:#334f3b;text-decoration:underline;text-underline-offset:.18em;display:block;min-height:44px;font-size:.75rem;font-weight:700;padding:.25rem 0;cursor:pointer}
+.zone:only-child{grid-column:1/-1}
+.harvestPlan{margin:.62rem 0 .36rem;padding:.55rem .6rem;border-left:3px solid #70825b;border-radius:.3rem;background:#edf1df;color:#303f2a}
+.harvestPlan span{display:block;font-size:.59rem;letter-spacing:.09em;font-weight:750;color:#45573a}
+.harvestPlan strong{display:block;margin-top:.2rem;font-size:.8rem;line-height:1.2}
+.harvestPlan p{margin:.25rem 0 0;font-size:.72rem}

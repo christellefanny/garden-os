@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import BedReplay from "@/components/BedReplay";
+import type {BedDraft} from "@/lib/bed-draft";
 import SeasonMemory from "@/components/SeasonMemory";
 import {isSeasonPin,type SeasonPin} from "@/lib/season-memory";
 import type {ReplayRegion} from "@/lib/bed-replay";
@@ -38,6 +39,9 @@ export default function SpacePanel({
   onEdit,
   onSave,
   onSavePins,
+  onSaveDates,
+  draftGardens,
+  onCreateDraftBed,
 }: {
   space: Space;
   vault?: VaultPlant[];
@@ -54,7 +58,10 @@ export default function SpacePanel({
   onClose: () => void;
   onEdit: () => void;
   onSave: (details: SpaceDetails) => Promise<boolean>;
+  onSaveDates: (id:string,planted:string,cleared:string)=>Promise<boolean>;
   onSavePins: (pins: SeasonPin[]) => Promise<boolean>;
+  draftGardens?: {id:string;name:string}[];
+  onCreateDraftBed?: (draft:BedDraft,id:string,name:string)=>Promise<boolean>;
 }) {
   const summary = spaceSummary(space),
     details = summary.details;
@@ -73,6 +80,18 @@ export default function SpacePanel({
   const [removing, setRemoving] = useState<string | null>(null);
   const year=gardenYear ?? Number(localDate().slice(0,4));
   const pins=Array.isArray(details.seasonPins)?details.seasonPins.filter(isSeasonPin):[];
+  const [editingDates,setEditingDates]=useState(false);
+  const formRef=useRef<HTMLFormElement>(null);
+  useEffect(()=>{
+    if(editingDates && panel==="plants")formRef.current?.querySelector<HTMLInputElement>('input[name="planted"]')?.focus();
+  },[editingDates,panel,plantEditor]);
+  function editSavedDates(id:string){
+    const record=details.plants.find(p=>p.id===id);
+    if(!record)return;
+    setPlantEditor(record.id);setSelection("");setPlantName(record.name);
+    setPlantStatus(record.status);setPlantSpacing(String(record.spacing));
+    setMessage("");setEditingDates(true);setPanel("plants");
+  }
   const editedPlant = details.plants.find((p) => p.id === plantEditor);
   // The guidance and saved record use the same category after a custom rename.
   const guidanceCategory = resolvePlantCategory(plantName, selected, editedPlant);
@@ -122,6 +141,19 @@ export default function SpacePanel({
         : "Plant was not saved. Check the dashboard message.",
     );
     if (saved) setPlantEditor(null);
+  }
+  function closeSavedDates(){
+    setEditingDates(false);setPlantEditor(null);setPanel("replay");
+  }
+  async function saveSavedDates(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!editedPlant || busy)return;
+    const f=new FormData(event.currentTarget);
+    const planted=String(f.get("planted") || ""),cleared=String(f.get("cleared") || "");
+    if(planted && cleared && cleared<planted){setMessage("The clearing date must be on or after planting.");return;}
+    const saved=await onSaveDates(editedPlant.id,planted,cleared);
+    setMessage(saved?"Saved dates updated.":"Dates were not saved. Check your connection and try again.");
+    if(saved)closeSavedDates();
   }
   async function saveLog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,9 +212,9 @@ export default function SpacePanel({
       )}
 
       <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>setPanel("replay")}>Bed Replay</button></div>
-      {panel==="replay" && <BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion}
+      {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
         memory={month=><SeasonMemory bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
-          context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins}/>}/>}
+          context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins} draftGardens={draftGardens} onCreateDraftBed={onCreateDraftBed}/>}/></div>}
       <section hidden={panel!=="plants"} className="space-plants-panel mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="seasonal-heading text-xl font-bold">Plants</h3>
@@ -190,7 +222,7 @@ export default function SpacePanel({
             type="button"
             disabled={busy}
             onClick={() => {
-              setPlantEditor("new");
+              setEditingDates(false);setPlantEditor("new");
               setPlantName("");
               setPlantStatus("Growing");
               setSelection("");
@@ -223,7 +255,7 @@ export default function SpacePanel({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {setPlantEditor(p.id);setSelection("");setPlantName(p.name);setPlantStatus(p.status);setPlantSpacing(String(p.spacing));}}
+                  onClick={() => {setEditingDates(false);setPlantEditor(p.id);setSelection("");setPlantName(p.name);setPlantStatus(p.status);setPlantSpacing(String(p.spacing));}}
                   className="seasonal-link min-h-11 font-bold underline"
                   aria-label={`Edit ${p.name}`}
                 >
@@ -279,7 +311,17 @@ export default function SpacePanel({
             </li>
           ))}
         </ul>
-        {plantEditor && (
+        {editingDates && editedPlant && <form key={'dates-'+editedPlant.id} ref={formRef} onSubmit={saveSavedDates} className="space-plant-form seasonal-icon mt-4 rounded-2xl p-4">
+          <h4 className="mb-2 font-bold">Edit saved dates for {editedPlant.name}</h4>
+          <p className="mb-3 text-sm">These dates update your saved plant record. For a what-if scenario, use Preview dates in Bed Replay instead.</p>
+          <fieldset disabled={busy} className="space-y-3">
+            <Field name="planted" label="Planting date (optional)" value={editedPlant.planted} type="date"/>
+            <Field name="cleared" label="Date this spot was cleared (optional)" value={editedPlant.cleared} type="date"/>
+            <button type="submit" className="seasonal-button rounded-xl px-4 py-3 font-bold">{busy ? "Saving…" : "Save dates"}</button>
+            <button type="button" onClick={closeSavedDates} className="min-h-11 px-3 underline">Cancel</button>
+          </fieldset>
+        </form>}
+        {!editingDates && plantEditor && (
           <form
             key={plantEditor}
             onChange={event => {

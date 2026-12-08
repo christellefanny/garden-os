@@ -1,3 +1,4 @@
+import LandingReplaySample from "./LandingReplaySample";
 import styles from "./LandingProductPreview.module.css";
 
 const sampleDates = [
@@ -61,6 +62,7 @@ export default function LandingProductPreview({ onGuest, busy }: { onGuest: () =
           Try it with your own garden <span aria-hidden="true">→</span>
         </button>
       </div>
+      <LandingReplaySample />
     </section>
   );
 }

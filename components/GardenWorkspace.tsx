@@ -33,6 +33,7 @@ import { loadCalendarOptions } from "@/lib/growing-calendar";
 import NewGardenModal from "@/components/NewGardenModal";
 import SpaceEditor, { type SpaceInput } from "@/components/SpaceEditor";
 import SpacePanel from "@/components/SpacePanel";
+import {materializeBedDraft,type BedDraft} from "@/lib/bed-draft";
 import PlantPlanner from "@/components/PlantPlanner";
 import GrowingCalendarNavigation from "@/components/GrowingCalendarNavigation";
 import { isGrowingCalendarDestination } from "@/lib/navigation";
@@ -335,6 +336,7 @@ export default function GardenWorkspace({
     existing?: Space,
     photoFiles: File[] = [],
     onCreated?: (id: string) => void,
+    targetGardenId = gardenId,
   ): Promise<boolean> {
     if (busy || !garden || !loaded) return false;
     setBusy(true);
@@ -363,7 +365,7 @@ export default function GardenWorkspace({
     }
     try {
       if (userId === GUEST_ID) {
-        const saved = { ...input, id: existing?.id ?? crypto.randomUUID(), garden_id: gardenId, updated_at: new Date().toISOString() } as Space;
+        const saved = { ...input, id: existing?.id ?? crypto.randomUUID(), garden_id: existing ? gardenId : targetGardenId, updated_at: new Date().toISOString() } as Space;
         saveGuestSpaces([saved]);
         setSpaces(readGuest().spaces);
         await saveProgressPhotos(saved.id);
@@ -380,7 +382,7 @@ export default function GardenWorkspace({
             .eq("updated_at", existing.updated_at)
         : supabase
             .from("growing_spaces")
-            .insert({ ...input, garden_id: gardenId });
+            .insert({ ...input, garden_id: targetGardenId });
       const { data, error } = await query.select("*").maybeSingle();
       if (error) throw new Error(error.message);
       if (!data)
@@ -451,6 +453,15 @@ export default function GardenWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+  async function createBedFromDraft(source:Space,draft:BedDraft,destinationId:string,name:string) {
+    const destination=gardens.find(g=>g.id===destinationId && g.id!==source.garden_id && g.year===draft.year);
+    const title=name.trim();
+    if(!destination || !garden || draft.year!==garden.year+1 || !title || title.length>100 || !draft.plants.length)return false;
+    if(spaces.some(space=>space.garden_id===destinationId && space.name.trim().toLowerCase()===title.toLowerCase())){
+      return false;
+    }
+    return saveSpace(materializeBedDraft(source,draft,title,()=>crypto.randomUUID()),undefined,[],undefined,destination.id);
   }
   async function saveDetails(space: Space, details: SpaceDetails) {
     const {
@@ -1142,6 +1153,18 @@ export default function GardenWorkspace({
                 setEditor(opened.id);
               }}
               onSave={(details) => saveDetails(opened, details)}
+              draftGardens={gardens.filter(g=>g.year===(garden?.year ?? 0)+1 && g.id!==opened.garden_id)}
+              onCreateDraftBed={(draft,id,name)=>createBedFromDraft(opened,draft,id,name)}
+              onSaveDates={(id,planted,cleared)=>{
+                const source=storedSpaces.find(s=>s.id===opened.id);
+                if(!source)return Promise.resolve(false);
+                const {id:_id,garden_id:_gardenId,updated_at:_updated,...input}=source;
+                void _id; void _gardenId; void _updated;
+                const details=readDetails(source.notes);
+                if(!details.plants.some(p=>p.id===id))return Promise.resolve(false);
+                const plants=details.plants.map(plant=>plant.id===id ? {...plant,planted,cleared:cleared||undefined} : plant);
+                return saveSpace({...input,notes:JSON.stringify({...details,plants})},source);
+              }}
               onSavePins={(seasonPins) => {
                 const {id:_id,garden_id:_gardenId,updated_at:_updated,...input}=opened;
                 void _id; void _gardenId; void _updated;

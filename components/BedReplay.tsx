@@ -2,7 +2,7 @@
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import LayoutPlantArt from '@/components/LayoutPlantArt';
-import {bedReplayAt,plantHasReplayYear,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
+import {bedReplayAt,plantHasReplayYear,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,replayHarvestPlanning,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
 import type {Entry} from '@/lib/garden';
 import SeasonMemory from '@/components/SeasonMemory';
 import type {MemoryPhoto,SeasonPin} from '@/lib/season-memory';
@@ -10,7 +10,7 @@ import type {PlantTiming} from '@/lib/harvest-bloom';
 import styles from './BedReplay.module.css';
 const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
-type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;memory?:(month:number)=>ReactNode};
+type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;onEditSavedDates?:(id:string)=>void;memory?:(month:number)=>ReactNode};
 export default function BedReplay(props:Props) {
   const today=new Date();
   const [selectedYear,setYear]=useState(props.year);
@@ -35,10 +35,11 @@ export default function BedReplay(props:Props) {
       </select></label>}/>;
 }
 type YearProps=Props & {month:number;setMonth:(month:number)=>void;otherYear:boolean;controls:ReactNode};
-function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,memory,month,setMonth,otherYear,controls}:YearProps) {
+function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,onEditSavedDates,memory,month,setMonth,otherYear,controls}:YearProps) {
   const name=useId(),slider=useId();
   const [sowDates,setSowDates]=useState<Record<string,string>>({});
   const [edits,setEdits]=useState<Record<string,{start?:string;end?:string}>>({});
+  const [clearDates,setClearDates]=useState<Record<string,string>>({});
   const [openGap,setOpenGap]=useState<string>();
   const picker=useRef<HTMLDivElement>(null);
   useEffect(()=>{ if (openGap) picker.current?.focus(); },[openGap]);
@@ -47,6 +48,7 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
     setPicks(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>key!==id)));
   }
   const state=plants.map(p=>({p,result:bedReplayAt(p,year,month,frost,entries,edits[p.id])}));
+  const planningFor=(result:ReturnType<typeof bedReplayAt>)=>replayHarvestPlanning(result,year,month);
   const gaps=state.filter(({result})=>result.label==='Open spot').length;
   const monthName=replayMonths[month-1];
   return <><section className={styles.replay} aria-labelledby={name}>
@@ -62,7 +64,9 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
     <p className={styles.caption} role="status">{monthName} view · {gaps ? `${gaps} potential open ${gaps===1?'spot':'spots'}` : 'No dated openings shown'}</p>
     {state.length ? <ul className={styles.bed} aria-label="Plant groups in this bed">
       {state.map(({p,result})=>{
-        const gap=(result.label==='Open spot' || result.label==='Finishing this month') && result.end;
+        const planning=planningFor(result);
+      const gap=((result.label==='Open spot' || result.label==='Finishing this month') && result.end) ||
+        (planning && (clearDates[p.id] ?? planning.exampleClear));
         const pick=picks[p.id];
         const chosen=gap && pick?.end===gap ? pick : undefined;
         const pansy=chosen?.row.id==='pansies';
@@ -89,15 +93,21 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
           <strong className={styles.stage}>{result.label}</strong>
           <p className={styles.source}>{result.caption}</p>
           {result.stage==='cool' && <a className={styles.reference} href={warmingGuide}>Soil warmth guide</a>}
-          {gap && <div className={styles.succession}>
+          {planning && <div className={styles.harvestPlan}>
+            <span>{planning.upcoming?'HARVEST COMING UP':'PLAN AFTER HARVEST'}</span>
+            <strong>{planning.upcoming ? `${p.name} harvest expected in ${replayMonths[Number(planning.first.slice(5,7))-1]}` : `Estimated harvest: ${day(planning.first)}–${day(planning.last)}`}</strong>
+            <p>See what could grow in this spot once you clear it.</p>
+          </div>}
+          {(gap || planning) && <div className={styles.succession}>
             {chosen && <div className={styles.replacement} aria-live="polite">
               <span>Next crop preview · {nextStage}</span><strong>{pansy ? 'Fall pansies' : chosen.row.name}</strong>
               <p>{chosen.first && chosen.last ? `${chosen.method || 'Sow'} ${day(chosen.from)} · First harvest ${day(chosen.first)}–${day(chosen.last)}` : 'Use flowering starts once summer heat breaks.'}</p>
               <button type="button" onClick={()=>removePick(p.id)}>Remove preview</button>
             </div>}
-            <button type="button" className={styles.fill} aria-expanded={openGap===p.id} aria-controls={openGap===p.id ? gapId : undefined} onClick={()=>setOpenGap(openGap===p.id ? undefined : p.id)}>{openGap===p.id ? 'Close crop choices' : chosen ? 'Change preview crop' : '+ Fill this gap'}</button>
+            <button type="button" className={styles.fill} aria-expanded={openGap===p.id} aria-controls={openGap===p.id ? gapId : undefined} onClick={()=>setOpenGap(openGap===p.id ? undefined : p.id)}>{openGap===p.id ? 'Close crop choices' : chosen ? 'Change preview crop' : planning ? 'Plan what grows next' : '+ Fill this gap'}</button>
 
           </div>}
+          {!sample && onEditSavedDates && <button type="button" className={styles.savedDateLink} onClick={()=>onEditSavedDates(p.id)}>Edit saved dates<span className="sr-only">{' for '+p.name}</span></button>}
           {!sample&&<details className={styles.dates}><summary>Preview dates</summary>
             <p>Edits here never change your saved bed or Calendar.</p>
             <label>Start in bed<input type="date" min={year+'-01-01'} max={year+'-12-31'} value={edits[p.id]?.start || ''} onChange={e=>{const value=e.target.value;setEdits(prev=>({...prev,[p.id]:{...prev[p.id],start:value}}));}}/></label>
@@ -107,21 +117,28 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
       })}
     </ul>:<p className={styles.empty}>{otherYear ? 'No saved planting dates or crops carrying over into this year.' : <>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</>}</p>}
     {state.map(({p,result})=>{
-      const gap=(result.label==='Open spot' || result.label==='Finishing this month') && result.end;
-      if (openGap!==p.id || !gap) return null;
-      const options=replaySuccession(year,month,gap,fallFrost,region,sowDates[p.id]);
+      const planning=planningFor(result);
+      const gap=((result.label==='Open spot' || result.label==='Finishing this month') && result.end) ||
+        (planning && (clearDates[p.id] ?? planning.exampleClear));
+      if (openGap!==p.id || (!gap && !planning)) return null;
+      const options=gap ? replaySuccession(year,month,gap,fallFrost,region,sowDates[p.id]) : undefined;
+      const rank=(id:string)=>id==='broccoli'?0:id==='lettuce'?1:2;
+      const crops=planning && result.timing?.id==='garlic' ? options?.crops.slice().sort((a,b)=>rank(a.row.id)-rank(b.row.id)) : options?.crops;
       const chosen=picks[p.id];
       const pansy=chosen?.row.id==='pansies';
       const gapId=`${slider}-gap-${p.id}`;
       return <div className={styles.cropPicker} id={gapId} key={p.id} ref={picker} tabIndex={-1} role="region" aria-label="Succession crop choices"><h4>What can follow {p.name.toLowerCase()}?</h4>
-              {options ? <>
-                <label className={styles.dateField}>Plant next on <input type="date" value={options.from} min={gap} max={year+'-12-31'} onChange={e=>setSowDates(prev=>({...prev,[p.id]:e.target.value}))}/></label>
+              {planning && <><p className={styles.source}>This spot isn’t marked empty. Try a clearing date to see what could fit. Nothing saves to your bed or Calendar.</p>
+                <label className={styles.dateField}>If you clear this spot on <input type="date" value={gap || ''} min={year+'-01-01'} max={year+'-12-31'} onChange={e=>{const value=e.target.value;setClearDates(prev=>({...prev,[p.id]:value}));setSowDates(prev=>({...prev,[p.id]:''}));removePick(p.id);}}/></label>
+              </>}
+              {options && gap ? <>
+                <label className={styles.dateField}>Plant next on <input type="date" value={options.from} min={options.earliest} max={year+'-12-31'} onChange={e=>setSowDates(prev=>({...prev,[p.id]:e.target.value}))}/></label>
                 {region && <p className={styles.source}>Uses the <a className={styles.reference} href={northernPlantingGuide}>Northern Illinois planting windows</a>. {options.from.slice(5)>'08-14' ? 'The usual bush bean and broccoli windows have passed.' : options.from.slice(5)>'07-30' ? 'The usual broccoli transplant window has passed.' : ''}</p>}
                 <p className={styles.source}>{options.days>0 ? `${options.days} days from ${day(options.from)} to estimated fall frost.` : 'The estimated fall frost has passed.'}</p>
-                {options.crops.length ? <div className={styles.choices} role="group" aria-label="Crops that fit before frost">{options.crops.map(c=><button key={c.row.id} type="button" aria-pressed={chosen?.row.id===c.row.id && chosen.end===gap && chosen.from===options.from} onClick={()=>setPicks(prev=>({...prev,[p.id]:{...c,from:options.from,end:gap}}))}><b>{c.row.name}</b><span>{c.method==='Transplant' ? 'From transplant · ' : ''}{c.row.duration}{c.margin<10 ? ' · tight window' : ''}</span></button>)}</div> : <p className={styles.source}>No timed picks fit before frost.</p>}
+                {crops?.length ? <div className={styles.choices} role="group" aria-label="Crops that fit before frost">{crops.map(c=><button key={c.row.id} type="button" aria-pressed={chosen?.row.id===c.row.id && chosen.end===gap && chosen.from===options.from} onClick={()=>setPicks(prev=>({...prev,[p.id]:{...c,from:options.from,end:gap}}))}><b>{c.row.name}</b><span>{c.method==='Transplant' ? 'From transplant · ' : ''}{c.row.duration}{c.margin<10 ? ' · tight window' : ''}</span></button>)}</div> : <p className={styles.source}>No timed picks fit before frost.</p>}
                 {options.pansy && <div className={styles.choices}><button type="button" aria-pressed={pansy && chosen?.end===gap} onClick={()=>setPicks(prev=>({...prev,[p.id]:{row:options.pansy!,from:options.from,end:gap}}))}><b>Fall pansies</b><span>Flowering starts · not from seed</span></button><a className={styles.reference} href={pansyGuide}>Pansy planting guide</a></div>}
                 <p className={styles.source}>From Harvest and Bloom Timeline. Cool weather can slow growth; check your packet and forecast. <a className={styles.reference} href={fallGuide}>Fall planting guide</a></p>
-              </> : <p className={styles.source}>Set a first fall frost estimate in Calendar or your growing location to see what fits.</p>}
+              </> : <p className={styles.source}>{gap ? 'Set a first fall frost estimate in Calendar or your growing location to see what fits.' : 'Choose an example clearing date to see what fits.'}</p>}
             </div>
     })}
     <p className={styles.foot}>Plant groups are shown in list order, not at measured positions. Timing is estimated from bed planting dates or sourced frost-based windows. Only a dated finish can show an open spot. Crop picks are previews and don’t save.</p>

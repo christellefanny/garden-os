@@ -89,7 +89,7 @@ export function replaySuccession(year:number,month:number,cleared:string,fallFro
     const margin=daysSince(last,dateKey(frost));
     return margin>0 ? [{row,first,last,margin,method:id==='broccoli'?'Transplant':'Sow'}] : [];
   });
-  return {from,days,crops,pansy:days>0 && month>=8 ? timingById.get('pansies') : undefined};
+  return {from,earliest:available,days,crops,pansy:days>0 && month>=8 ? timingById.get('pansies') : undefined};
 }
 export function bedReplayAt(plant:ReplayPlant, year:number, month:number, frost?:string|null, log:readonly Entry[]=[], dates?:{start?:string;end?:string}) {
   const firstDay=stamp(year,month,1),lastDay=stamp(year,month+1,0);
@@ -129,6 +129,16 @@ export function bedReplayAt(plant:ReplayPlant, year:number, month:number, frost?
   if(window.last && window.last<firstDay) return stage('mature','Past first maturity estimate','Actual harvest or bloom length may vary.');
   if(daysSince(window.to,lastDay)<=28) return stage('young','Getting established',window.basis);
   return stage('growing',window.first?'Growing':'Growing · maturity not dated',window.basis);
+}
+const liftAtHarvest = new Set(['garlic','full-size-carrots','radish','beet','onion','potato']);
+export function replayHarvestPlanning(result:ReturnType<typeof bedReplayAt>,year:number,month:number) {
+  const first=result.window?.first,last=result.window?.last;
+  if(result.end || !first || !last || !result.timing || !liftAtHarvest.has(result.timing.id)) return;
+  if(!['young','growing','harvest','mature'].includes(result.stage)) return;
+  const firstDay=stamp(year,month,1),lastDay=stamp(year,month+1,0);
+  if(last<firstDay || first>stamp(year,month+2,0)) return;
+  const midpoint=dateKey(new Date(Date.parse(first)+Math.floor(daysSince(first,last)/2)*86400000));
+  return {first,last,upcoming:first>lastDay,exampleClear:midpoint<firstDay?firstDay:midpoint};
 }
 export const sampleReplayPlants:ReplayPlant[]=[
  {id:'tomato',name:'Tomato',variety:'Amish Paste',quantity:2,planted:'2027-05-29',status:'Planned'},

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -302,7 +301,6 @@ function Welcome({ authError, onGuest, savingGuest, initialMode }: { authError: 
               Garden Atelier is currently free, including accounts.
             </p>
             {!savingGuest && <div className="mt-1 text-center"><a href="#planner-preview" className="seasonal-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">See the planner preview</a></div>}
-            {!savingGuest && <div className="text-center"><Link href="/season-replay-preview" className="seasonal-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Try the sample Bed Replay</Link></div>}
             <p className="seasonal-muted mt-4 text-xs leading-5">
               Guest work is saved only in this browser. Clearing browser data or switching devices can mean losing access to it. Create an account to back up and sync your garden.
             </p>
