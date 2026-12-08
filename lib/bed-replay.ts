@@ -2,7 +2,7 @@ import type { Entry, Plant } from './garden.ts';
 import { normalizePlantTimingName, plantTimingRows, timingDateWindow, type PlantTiming } from './harvest-bloom.ts';
 import { dateKey, plantingTimeline, timelineFrost } from './harvest-timeline.ts';
 
-export const replayMonths = ['March','April','May','June','July','August','September','October','November'] as const;
+export const replayMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'] as const;
 export type ReplayPlant = Pick<Plant,'id'|'name'|'variety'|'quantity'|'planted'|'status'|'category'> & { previewEnd?:string; seasonYear?:number; cleared?:string };
 type Stage = 'cool' | 'waiting' | 'young' | 'growing' | 'flower' | 'harvest' | 'mature' | 'finished' | 'unknown' | 'recorded';
 type Window = { from:string; to:string; first?:string; last?:string; basis:string };
@@ -37,6 +37,17 @@ function findTiming(plant:ReplayPlant) {
   const specific = variety && [name+' '+variety,variety+' '+name].map(k=>rowsByName.get(normalize(k))).find(Boolean);
   return specific || rowsByName.get(normalize(name));
 }
+function carryFallGarlic(plant:ReplayPlant,timing:PlantTiming|undefined,year:number) {
+  const start=validDate(plant.planted,year-1);
+  return timing?.id==='garlic' && start && start.slice(5)>='09-01'
+    && (!plant.cleared || plant.cleared>=stamp(year,1,1))
+    && (plant.seasonYear===year || (plant.seasonYear==null && plant.status==='Growing')) ? start : undefined;
+}
+export function plantHasReplayYear(plant:ReplayPlant,year:number,log:readonly Entry[]=[]) {
+  return Boolean(validDate(plant.planted,year) || validDate(plant.cleared,year) ||
+    carryFallGarlic(plant,findTiming(plant),year) ||
+    log.some(entry=>entry.plantId===plant.id && validDate(entry.date,year)));
+}
 function replayWindow(plant:ReplayPlant,timing:PlantTiming|undefined,year:number,frost?:string|null,previewStart?:string):Window|undefined {
   const preview=validDate(previewStart,year);
   const inBed=preview || validDate(plant.planted,year);
@@ -45,8 +56,9 @@ function replayWindow(plant:ReplayPlant,timing:PlantTiming|undefined,year:number
     return {from:inBed,to:inBed,first:range&&dateKey(range.first),last:range&&dateKey(range.last),
       basis:preview ? 'Preview planting date' : 'Saved bed planting date'};
   }
-  if (timing?.id==='garlic' && plant.seasonYear===year && validDate(plant.planted,year-1) && plant.planted.slice(5)>='09-01') {
-    return {from:plant.planted,to:plant.planted,first:stamp(year,7,1),last:stamp(year,7,31),
+  const carried=carryFallGarlic(plant,timing,year);
+  if (carried) {
+    return {from:carried,to:carried,first:stamp(year,7,1),last:stamp(year,7,31),
       basis:'Fall-planted garlic · summer harvest estimate; check bulb and leaf maturity'};
   }
   // A planting date from another year must not be silently reused in this replay.
@@ -101,7 +113,12 @@ export function bedReplayAt(plant:ReplayPlant, year:number, month:number, frost?
   }
   if(!window) return stage('unknown','Timing not available','Add a preview planting date or check the seed packet.');
   if(timing?.id==='garlic' && window.from.slice(0,4)!==String(year) && month<=5) { art='mature'; return stage('growing','Overwintered garlic',window.basis); }
-  if(window.from>lastDay) return stage('waiting','Not planted yet',window.basis);
+  if(window.from>lastDay) return stage('waiting','Not planted yet',
+    `${window.basis==='Saved bed planting date' ? 'Planted later that year' : window.basis}: ${displayDate(window.from)}.`);
+  if(timing?.id==='garlic' && month===12 && window.from.slice(0,4)===String(year) && window.from.slice(5)>='09-01') {
+    art='mature';
+    return stage('growing','Overwintering',`Planted ${displayDate(window.from)}, ${year}. Spring growth and summer harvest are estimates.`);
+  }
   const early=daysSince(window.to,mid)<=28;
   art=early ? 'seedling' : 'mature';
   if(window.first && window.last && window.first<=lastDay && window.last>=firstDay) {

@@ -33,6 +33,7 @@ export default function SpacePanel({
   busy,
   initialSpacing,
   initialCrop,
+  initialPanel = "plants",
   onClose,
   onEdit,
   onSave,
@@ -49,6 +50,7 @@ export default function SpacePanel({
   busy: boolean;
   initialSpacing?: number;
   initialCrop?: string;
+  initialPanel?: "plants" | "replay";
   onClose: () => void;
   onEdit: () => void;
   onSave: (details: SpaceDetails) => Promise<boolean>;
@@ -67,7 +69,7 @@ export default function SpacePanel({
   const [plantStatus, setPlantStatus] = useState<Plant["status"]>("Growing");
   const suggested = suggestedSpacing(plantName);
   const [message, setMessage] = useState("");
-  const [panel,setPanel]=useState("plants");
+  const [panel,setPanel]=useState<string>(initialPanel);
   const [removing, setRemoving] = useState<string | null>(null);
   const year=gardenYear ?? Number(localDate().slice(0,4));
   const pins=Array.isArray(details.seasonPins)?details.seasonPins.filter(isSeasonPin):[];

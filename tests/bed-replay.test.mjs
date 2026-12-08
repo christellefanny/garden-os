@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bedReplayAt,replaySuccession,sampleReplayPlants} from '../lib/bed-replay.ts';
+import {bedReplayAt,plantHasReplayYear,replayMonths,replaySuccession,sampleReplayPlants} from '../lib/bed-replay.ts';
 const get=(id)=>sampleReplayPlants.find(p=>p.id===id);
 test('the sample moves from waiting to first bloom/harvest and shows a dated gap',()=>{
  assert.equal(bedReplayAt(get('tomato'),2027,4).stage,'waiting');
@@ -44,4 +44,22 @@ test('succession screens outdoor starts by the full maturity range and keeps pan
  assert.equal(late.days,28);
  assert.equal(late.crops.length,0);
  assert.equal(replaySuccession(2027,8,'2027-07-02'),undefined);
+});
+
+test('December and the following spring use the same saved fall garlic date',()=>{
+ const garlic={id:'garlic',name:'Garlic',variety:'',quantity:18,status:'Growing',planted:'2026-11-07'};
+ assert.equal(replayMonths.length,12);
+ assert.equal(replayMonths[11],'December');
+ const june=bedReplayAt(garlic,2026,6);
+ assert.equal(june.label,'Not planted yet');
+ assert.match(june.caption,/Nov 7/);
+ assert.equal(bedReplayAt(garlic,2026,12).label,'Overwintering');
+ assert.equal(bedReplayAt(garlic,2027,1).label,'Overwintered garlic');
+ assert.equal(bedReplayAt(garlic,2027,4).window.from,'2026-11-07');
+ assert.equal(bedReplayAt(garlic,2027,7).label,'First harvest expected');
+ assert.equal(plantHasReplayYear(garlic,2028),false);
+ assert.equal(plantHasReplayYear({...garlic,cleared:'2026-12-15'},2027),false);
+ assert.equal(plantHasReplayYear({...garlic,status:'Planned'},2027),false);
+ assert.equal(plantHasReplayYear({...garlic,status:'Finished'},2027),false);
+ assert.equal(plantHasReplayYear({...get('tomato'),planted:'2026-11-07',status:'Growing'},2027),false);
 });

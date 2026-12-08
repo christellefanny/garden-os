@@ -2,7 +2,7 @@
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import LayoutPlantArt from '@/components/LayoutPlantArt';
-import {bedReplayAt,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
+import {bedReplayAt,plantHasReplayYear,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
 import type {Entry} from '@/lib/garden';
 import SeasonMemory from '@/components/SeasonMemory';
 import type {MemoryPhoto,SeasonPin} from '@/lib/season-memory';
@@ -11,9 +11,32 @@ import styles from './BedReplay.module.css';
 const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
 type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;memory?:(month:number)=>ReactNode};
-export default function BedReplay({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,memory}:Props) {
+export default function BedReplay(props:Props) {
+  const today=new Date();
+  const [selectedYear,setYear]=useState(props.year);
+  const [month,setMonth]=useState(props.sample || today.getFullYear()!==props.year ? 6 : today.getMonth()+1);
+  const yearPicker=useId();
+  const selectRef=useRef<HTMLSelectElement>(null);
+  const restoreYearFocus=useRef(false);
+  useEffect(()=>{
+    if(restoreYearFocus.current) {
+      selectRef.current?.focus();
+      restoreYearFocus.current=false;
+    }
+  },[selectedYear]);
+  const sameYear=selectedYear===props.year;
+  const years=[props.year-1,props.year,props.year+1];
+  return <ReplayYear key={selectedYear} {...props} year={selectedYear}
+    plants={sameYear ? props.plants : props.plants.filter(plant=>plantHasReplayYear(plant,selectedYear,props.entries))}
+    memory={sameYear ? props.memory : undefined} month={month} setMonth={setMonth} otherYear={!sameYear}
+    controls={<label className={styles.year} htmlFor={yearPicker}>Replay year
+      <select id={yearPicker} ref={selectRef} value={selectedYear} onChange={event=>{restoreYearFocus.current=true;setYear(Number(event.target.value));}}>
+        {years.map(year=><option key={year} value={year}>{year}</option>)}
+      </select></label>}/>;
+}
+type YearProps=Props & {month:number;setMonth:(month:number)=>void;otherYear:boolean;controls:ReactNode};
+function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,memory,month,setMonth,otherYear,controls}:YearProps) {
   const name=useId(),slider=useId();
-  const [month,setMonth]=useState(6);
   const [sowDates,setSowDates]=useState<Record<string,string>>({});
   const [edits,setEdits]=useState<Record<string,{start?:string;end?:string}>>({});
   const [openGap,setOpenGap]=useState<string>();
@@ -25,15 +48,16 @@ export default function BedReplay({bed,year,plants,entries=[],frost,fallFrost,re
   }
   const state=plants.map(p=>({p,result:bedReplayAt(p,year,month,frost,entries,edits[p.id])}));
   const gaps=state.filter(({result})=>result.label==='Open spot').length;
-  const monthName=replayMonths[month-3];
+  const monthName=replayMonths[month-1];
   return <><section className={styles.replay} aria-labelledby={name}>
     <header className={styles.head}><div><p className={styles.kicker}>SEASON-TO-SEASON MEMORY</p><h3 id={name}>Bed replay</h3>
     <p>{bed} · {year} · {sample ? 'Sample garden' : 'Read-only planning view'}</p></div>
-    <span className={styles.badge}>{sample ? 'Example only' : 'Estimates ≠ observations'}</span></header>
+    {controls}</header>
+    {otherYear && <p className={styles.source}>Viewing another year doesn’t change your saved bed. Photo pins and drafts stay in the garden’s original year.</p>}
     <div className={styles.scrub}>
       <label htmlFor={slider}><b>{monthName} {year}</b><span>{frost ? `Spring frost reference: ${day(year+'-'+frost)}` : 'No spring frost estimate set'}{fallFrost ? ` · Fall frost reference: ${day(year+'-'+fallFrost)}` : ''}</span></label>
-      <input id={slider} type="range" min="3" max="11" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>
-      <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=><button key={label} type="button" aria-label={label} aria-pressed={month===i+3} onClick={()=>setMonth(i+3)}>{label.slice(0,3)}</button>)}</div>
+      <input id={slider} type="range" min="1" max="12" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>
+      <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=><button key={label} type="button" aria-label={label} aria-pressed={month===i+1} onClick={()=>setMonth(i+1)}>{label.slice(0,3)}</button>)}</div>
     </div>
     <p className={styles.caption} role="status">{monthName} view · {gaps ? `${gaps} potential open ${gaps===1?'spot':'spots'}` : 'No dated openings shown'}</p>
     {state.length ? <ul className={styles.bed} aria-label="Plant groups in this bed">
@@ -81,7 +105,7 @@ export default function BedReplay({bed,year,plants,entries=[],frost,fallFrost,re
           </details>}
         </li>
       })}
-    </ul>:<p className={styles.empty}>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</p>}
+    </ul>:<p className={styles.empty}>{otherYear ? 'No saved planting dates or crops carrying over into this year.' : <>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</>}</p>}
     {state.map(({p,result})=>{
       const gap=(result.label==='Open spot' || result.label==='Finishing this month') && result.end;
       if (openGap!==p.id || !gap) return null;

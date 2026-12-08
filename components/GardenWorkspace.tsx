@@ -145,7 +145,10 @@ export default function GardenWorkspace({
   const [busy, setBusy] = useState(false);
   const [importCandidate, setImportCandidate] = useState<Space | null>(null);
   const [editor, setEditor] = useState<"new" | string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openSpace, setOpenSpace] = useState<{id:string;panel:"plants"|"replay"} | null>(null);
+  function setOpenId(id:string | null) {
+    setOpenSpace(id ? {id,panel:"plants"} : null);
+  }
   const [plannerCrop, setPlannerCrop] = useState("");
   const [plantSpacing, setPlantSpacing] = useState<number | undefined>();
   const [planner, setPlanner] = useState(false);
@@ -203,7 +206,7 @@ export default function GardenWorkspace({
       setGardenPageId(readGardenPageFromUrl());
       setEditor(null);
       setAddingFirstPlant(false);
-      setOpenId(null);
+      setOpenSpace(null);
       setGardenForm(null);
       setVaultOpen(next === "Plant Vault");
       setLayoutOpen(next === "Garden Layout");
@@ -239,7 +242,7 @@ export default function GardenWorkspace({
   const archivedSpaces = gardenSpaces.filter(
     (s) => summaries.get(s.id)?.details?.archived,
   );
-  const opened = activeSpaces.find((s) => s.id === openId);
+  const opened = activeSpaces.find((s) => s.id === openSpace?.id);
   const editing = activeSpaces.find((s) => s.id === editor);
 
   function openGarden(id: string) {
@@ -942,6 +945,9 @@ export default function GardenWorkspace({
                     <Link href="/season-replay-preview" className="seasonal-link mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline">Try the sample Bed Replay</Link>
                   </div>
                 )}
+                {activeSpaces.some(space=>!summaries.get(space.id)?.error) && (
+                  <p id="garden-bed-replay-hint" className="seasonal-muted mt-3 mb-3 text-sm">Open Bed Replay to see how each bed changes month by month, including what’s growing and when a spot opens up.</p>
+                )}
                 <div className="growing-space-grid">
                   {activeSpaces.map((s) => {
                     const summary = summaries.get(s.id)!;
@@ -952,7 +958,7 @@ export default function GardenWorkspace({
                       >
                         <SpacePortrait name={s.name} details={summary.details} vault={vault}/>
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
                             <h3 className="seasonal-heading break-words text-2xl font-bold">
                               <button
                                 type="button"
@@ -966,6 +972,16 @@ export default function GardenWorkspace({
                                 {s.name}
                               </button>
                             </h3>
+                            {!summary.error && <button
+                              type="button"
+                              className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"
+                              aria-label={`Bed Replay for ${s.name}`}
+                              aria-describedby="garden-bed-replay-hint"
+                              onClick={()=>{
+                                setPlannerCrop("");setPlantSpacing(undefined);
+                                setOpenSpace({id:s.id,panel:"replay"});
+                              }}
+                            >Bed Replay</button>}
                           </div>
                           <button type="button" disabled={busy || !!summary.error} onClick={() => { setPlannerCrop(""); setPlantSpacing(12); setOpenId(s.id); }} className="seasonal-button rounded-lg whitespace-nowrap" style={{ minHeight: 30, padding: "5px 10px", fontSize: 12 }} aria-label={`Add plant to ${s.name}`}>+ Add plant</button>
                           {(summary.capacity ?? 0) >= 75 && (
@@ -1119,6 +1135,7 @@ export default function GardenWorkspace({
               busy={busy}
               initialSpacing={plantSpacing}
               initialCrop={plannerCrop}
+              initialPanel={openSpace?.panel}
               onClose={() => setOpenId(null)}
               onEdit={() => {
                 setOpenId(null);

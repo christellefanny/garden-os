@@ -119,6 +119,30 @@ try{
  await m2.getByRole('button',{name:/Next year’s blueprint/}).click();
  await m2.getByRole('article',{name:'Saved 2028 bed draft'}).getByText(/Garden Keep crop/).waitFor();
  assert.notEqual(await m2.getByLabel('Decision for Garden Keep crop').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+ // Browsing the next year cannot retarget the original bed’s pin or draft.
+ const yearPicker=a2.p.getByLabel('Replay year');
+ const requests=[];
+ const track=req=>{
+  const url=new URL(req.url());
+  if(url.pathname==='/api/bed-drafts') requests.push(url.searchParams.get('year'));
+ };
+ a2.p.on('request',track);
+ await yearPicker.selectOption('2028');
+ await a2.p.getByText('August 2028',{exact:true}).waitFor();
+ assert.equal(await m2.count(),0);
+ assert.equal(await a2.p.getByRole('button',{name:/Next year’s blueprint/}).count(),0);
+ await yearPicker.selectOption('2027');
+ await a2.p.getByText('August 2027',{exact:true}).waitFor();
+ await a2.p.getByRole('button',{name:'May',exact:true}).click();
+ assert.equal(await correct.count(),0);
+ await m2.getByLabel(/Show all months/).check();
+ await correct.waitFor();
+ await m2.getByRole('button',{name:/Next year’s blueprint/}).click();
+ await m2.getByRole('article',{name:'Saved 2028 bed draft'}).getByText(/Garden Keep crop/).waitFor();
+ assert.ok(requests.length>0 && requests.every(year=>year==='2028'),JSON.stringify(requests));
+ assert.deepEqual((await state()).syncedState.filter(row=>row.key.includes('bed-draft')),drafts);
+ a2.p.off('request',track);
+
  const cdp=await a2.ctx.newCDPSession(a2.p);
  await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
  await a2.p.reload();

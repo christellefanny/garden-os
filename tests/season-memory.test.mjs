@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {bedReplayAt,replaySuccession} from '../lib/bed-replay.ts';
 import {blueprintRows,carryForward,coordinate,eligibleMemoryEntries,photoFingerprint} from '../lib/season-memory.ts';
 const garlic={id:'gar',name:'Garlic',variety:'Music',category:'Vegetable',quantity:6,spacing:6,planted:'2026-10-17',seasonYear:2027,status:'Growing'};
-test('explicit prior-fall garlic survives into spring without reusing stale annual dates',()=>{
+test('fall garlic survives into spring without reusing stale annual dates',()=>{
  assert.equal(bedReplayAt(garlic,2027,4,'05-15').label,'Overwintered garlic');
  assert.equal(bedReplayAt(garlic,2027,7,'05-15').label,'First harvest expected');
  assert.notEqual(bedReplayAt({...garlic,status:'Finished'},2027,8,'05-15').label,'Open spot');
  assert.equal(bedReplayAt({...garlic,status:'Finished',cleared:'2027-07-18'},2027,8,'05-15').label,'Open spot');
- assert.equal(bedReplayAt({...garlic,seasonYear:undefined},2027,4).stage,'unknown');
+ assert.equal(bedReplayAt({...garlic,seasonYear:undefined},2027,4).label,'Overwintered garlic');
  assert.equal(bedReplayAt({...garlic,name:'Tomato'},2027,4).stage,'unknown');
 });
 test('northern Illinois regional windows filter alongside actual gap and frost dates',()=>{

@@ -8,7 +8,10 @@
 .scrub label{display:flex;gap:.4rem;justify-content:space-between;flex-wrap:wrap;font-size:.82rem}
 .scrub label span{color:var(--muted,#526358);font-size:.7rem}
 .scrub input{width:100%;height:2rem;accent-color:var(--accent-ink,#476649);cursor:pointer}
-.months{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.14rem}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.14rem}
+.year{display:grid;gap:.22rem;font-size:.73rem;font-weight:700;color:var(--foreground,#263a2e)}
+.year select{min-height:44px;padding:.3rem .55rem;border:1px solid var(--workspace-border,#ded7c8);border-radius:.45rem;background:var(--surface,#fffdf7);color:inherit;font:inherit;font-size:1rem}
+@media(max-width:640px){.months{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .months button{min-width:0;min-height:44px;color:var(--foreground,#263a2e);border-radius:.42rem;padding:.2rem 0;font-size:clamp(.64rem,2vw,.75rem)}
 .months button[aria-pressed=true]{background:var(--workspace-mark,#dce8d0);color:var(--workspace-mark-ink,#334e34);font-weight:750}
 .replay :is(input,button,summary):focus-visible{outline:2px solid var(--accent-ink,#3d673e);outline-offset:2px}
