@@ -4,7 +4,7 @@ import Image from "next/image";
 import LayoutMiniPreview from "@/components/LayoutMiniPreview";
 import { gardenSpaceItems } from "@/lib/garden-space-layout";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import BlankGardenLayout, { loadCustomLayouts } from "@/components/BlankGardenLayout";
 import LegacyGardenLayout from "@/components/LegacyGardenLayout";
 import InteriorHeader from "@/components/InteriorHeader";
@@ -15,16 +15,24 @@ import { layoutTemplates } from "@/lib/layout-design";
 import { initialLayout, nineBedLayout, type Bed } from "@/lib/garden-layout";
 import type { Space } from "@/lib/garden";
 import type { Layout } from "@/lib/layout-design";
+import GardenRotation from "./GardenRotation";
+import {readRotation,rotationLabels,rotationRows,type RotationChoices} from "@/lib/garden-rotation";
+import GardenProgression from "./GardenProgression";
+import progressionStyles from "./GardenProgression.module.css";
+import {mapCue,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progression";
 import { containerStyles } from "@/lib/container-art";
 const PhotoGardenLayout = dynamic(() => import("@/components/PhotoGardenLayout"), { loading: () => <p role="status">Opening photo planner…</p> });
 
-export default function GardenLayout(props:{userId:string;gardenId:string;gardenName:string;initialBedId?:string;initialSpaceId?:string;initialTemplateId?:string;spaces:Space[];onOpenSpace:(spaceId:string)=>void;onClose:()=>void;onCreateSpaces:(beds:Bed[],excludePeppers?:boolean)=>Promise<number|null>;onCreateLinkedSpaces?:(beds:Bed[])=>Promise<number|null>}) {
+export default function GardenLayout(props:{userId:string;gardenId:string;gardenName:string;year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(spaceId:string,origin:ReplayOrigin)=>void;rotationRequest?:number;reopenLayout?:string;initialBedId?:string;initialSpaceId?:string;initialTemplateId?:string;spaces:Space[];onOpenSpace:(spaceId:string)=>void;onClose:()=>void;onCreateSpaces:(beds:Bed[],excludePeppers?:boolean)=>Promise<number|null>;onCreateLinkedSpaces?:(beds:Bed[])=>Promise<number|null>}) {
   const {userId,gardenId,initialBedId}=props;
   const customKey=`garden-os-custom-layouts-v1-${userId}-${gardenId}`;
   const selectionKey=`garden-os-layout-selection-${userId}-${gardenId}`;
   const [layouts,setLayouts]=useState(()=>loadCustomLayouts(customKey));
   const [hasLegacy]=useState(()=>{try{return Boolean(localStorage.getItem(`garden-os-layout-2027-${userId}-${gardenId}`)) || props.spaces.some(s=>{try{return initialLayout.some(b=>b.id===JSON.parse(s.notes??"null")?.sourceLayoutId);}catch{return false;}});}catch{return false;}});
   const [selection,setSelection]=useState(()=>{
+    if(props.reopenLayout==="original"&&hasLegacy)return "original";
+    if(props.reopenLayout==="growing-spaces")return "growing-spaces";
+    if(layouts.some(l=>l.id===props.reopenLayout))return props.reopenLayout!;
     if(props.initialSpaceId && props.spaces.some(space=>space.id===props.initialSpaceId && space.garden_id===gardenId))return "growing-spaces";
     if(layoutTemplates.some(t=>t.id===props.initialTemplateId))return `new:${props.initialTemplateId}`;
     if(initialBedId){
@@ -39,6 +47,22 @@ export default function GardenLayout(props:{userId:string;gardenId:string;garden
   const [coverEditing,setCoverEditing]=useState(false),[coverDraft,setCoverDraft]=useState<string|undefined>(),[coverBusy,setCoverBusy]=useState(false);
   const current=layouts.find(l=>l.id===selection);
   const activeSpaceItems=gardenSpaceItems(props.spaces,gardenId);
+  const rotation=props.year ? rotationRows(props.spaces,props.year) : [];
+  const rotationKey=`atelier-rotation-draft-v1-${userId}-${gardenId}-${(props.year??0)+1}`;
+  const [choices,setChoices]=useState<RotationChoices>({});
+  const [draftView,setDraftView]=useState(Boolean(props.rotationRequest));
+  const rotationRequest=props.rotationRequest;
+  useEffect(()=>{if(rotationRequest)queueMicrotask(()=>setDraftView(true));},[rotationRequest]);
+  useEffect(()=>{
+    queueMicrotask(()=>{
+      try{const data=localStorage.getItem(rotationKey);if(data)setChoices(JSON.parse(data).choices??{});}catch{/* Start with an empty draft. */}
+    });
+  },[rotationKey]);
+  const checkedChoices=readRotation(JSON.stringify({schema:1,choices}),rotation);
+  const labels=draftView?rotationLabels(rotation,checkedChoices):undefined;
+  const blueprint=props.year&&<GardenRotation rows={rotation} year={props.year+1} choices={checkedChoices} setChoices={setChoices} draftView={draftView} setDraftView={setDraftView}
+    onBed={props.mapDate&&props.onReplay?id=>props.onReplay?.(id,{date:props.mapDate!,layout:selection}):undefined}
+    save={()=>{try{localStorage.setItem(rotationKey,JSON.stringify({schema:1,choices:checkedChoices}));return true;}catch{return false;}}}/>;
   let legacyPreview=initialLayout;
   if(hasLegacy){
     try{legacyPreview=nineBedLayout(JSON.parse(localStorage.getItem(`garden-os-layout-2027-${userId}-${gardenId}`)??"null"));}catch{/* Use the original geometry when storage cannot be read. */}
@@ -77,7 +101,7 @@ export default function GardenLayout(props:{userId:string;gardenId:string;garden
       window.dispatchEvent(new Event("garden-os-data-change"));
     }catch(err){setError(err instanceof Error?err.message:"Could not save this cover picture.");}
   }
-  if(selection==="original"&&hasLegacy)return <LegacyGardenLayout {...props} onNewLayout={()=>{setLayouts(loadCustomLayouts(customKey));select("gallery");}} onClose={()=>{setLayouts(loadCustomLayouts(customKey));select("saved");}} />;
+  if(selection==="original"&&hasLegacy)return <LegacyGardenLayout {...props} rotationPanel={blueprint} draftLabels={labels} onNewLayout={()=>{setLayouts(loadCustomLayouts(customKey));select("gallery");}} onClose={()=>{setLayouts(loadCustomLayouts(customKey));select("saved");}} />;
   return <section className="interior-page layout-page layout-studio">
     {["home","gallery","saved","inspiration","growing-spaces"].includes(selection)&&<InteriorHeader title="Garden Layout" eyebrow="Plan & Design" description="Create something new or return to a saved design." />}
     <nav aria-label="Garden layout sections" className={`layout-studio-nav${selection==="home"?" layout-entry-choices":""}`}>
@@ -89,10 +113,15 @@ export default function GardenLayout(props:{userId:string;gardenId:string;garden
     {selection==="home"?null:selection==="growing-spaces"?<section className="seasonal-card mt-4 rounded-2xl border p-5" aria-label="Current growing spaces">
       <h2 className="font-serif text-2xl">{props.gardenName}: growing spaces</h2>
       <p className="seasonal-muted my-3">These are your actual beds and containers from My Gardens. The arrangement is an overview, not a measured plan.</p>
+      {blueprint}
+      {!labels&&props.year&&props.mapDate&&props.onMapDate&&<GardenProgression year={props.year} date={props.mapDate} onDate={props.onMapDate}/>}
       <LayoutMiniPreview items={activeSpaceItems}/>
       {activeSpaceItems.length>0&&<button type="button" className="seasonal-button mt-3 min-h-11 rounded-lg px-3" onClick={designWithSpaces}>Create an editable layout from these spaces</button>}
       {error&&<p role="alert" className="mt-2 text-sm">{error}</p>}
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{activeSpaceItems.map(item => <li key={item.id}><button type="button" className="seasonal-outline min-h-11 w-full rounded-lg border px-3 text-left" onClick={()=>props.onOpenSpace(item.spaceId)}>{item.name}</button></li>)}</ul>
+      <div className={progressionStyles.cards} aria-label="Bed stages">{activeSpaceItems.map(item=>{
+        const date=props.mapDate,cue=date&&props.year?mapCue(props.spaces.find(space=>space.id===item.spaceId),props.year,date,props.frost):null;
+        return <button type="button" key={item.id} onClick={()=>date&&props.onReplay?props.onReplay(item.spaceId,{date,layout:"growing-spaces"}):props.onOpenSpace(item.spaceId)}><strong>{item.name}</strong>{cue&&<small>{labels?.[item.spaceId]??(cue.label+(cue.detail?` · ${cue.detail}`:""))}</small>}</button>;
+      })}</div>
     </section>:selection==="saved"?<section className="saved-layouts-with-covers">
       <h2 className="font-serif text-2xl">My Layouts</h2>
       {layouts.length===0&&!hasLegacy&&!activeSpaceItems.length?<p className="seasonal-muted mt-4">No saved layouts yet. Choose New Layout to create your first design.</p>:<div className="layout-template-grid mt-4">{activeSpaceItems.length>0&&<article className="layout-template-card"><LayoutMiniPreview items={activeSpaceItems}/><div><h3>Current growing spaces</h3><p>{activeSpaceItems.length} {activeSpaceItems.length===1?"space":"spaces"} in {props.gardenName}</p><button type="button" className="seasonal-button" onClick={()=>select("growing-spaces")}>View your garden’s spaces</button></div></article>}{layouts.map(l=><article className="layout-template-card" key={l.id}>{validLayoutCover(l.coverImage)?<Image src={l.coverImage} width={600} height={400} alt={`Garden picture for ${l.name}`} unoptimized/>:<LayoutMiniPreview items={l.items}/>}<div><h3>{l.name}</h3><button type="button" className="seasonal-button" aria-label={`Open ${l.name}`} onClick={()=>select(l.id)}>Open layout</button></div></article>)}
@@ -114,7 +143,7 @@ export default function GardenLayout(props:{userId:string;gardenId:string;garden
       </article>)}</div>
       <p className="layout-concept-note">Illustrated concepts, not measured planting plans. Customize the shapes and decorative plants for your space. Nothing is added to My Gardens until you choose to create growing spaces.</p>
       <details className="container-inspiration"><summary>Explore planter styles</summary><p>A few pots can become a whole garden. Explore ceramic, timber, metal and woven textures for patios, balconies and vegetable gardens. Choose Add container in the designer to use one.</p><div>{containerStyles.map(style=><figure key={style.id}><Image src={style.src} alt={`Watercolor illustration of ${style.name.toLowerCase()}`} width={280} height={280}/><figcaption><h3>{style.name}</h3><p>{style.detail}</p></figcaption></figure>)}</div></details>
-    </>:<BlankGardenLayout key={`${selection.startsWith("new")?selection:current?.id??selection}:${coverRevision}`} userId={userId} gardenId={gardenId} spaces={props.spaces} onOpenSpace={props.onOpenSpace} onBack={()=>select(selection.startsWith("new")?"gallery":"saved")} initialItemId={initialBedId} selectedLayoutId={selection} onNewLayout={()=>select("gallery")} initialTemplateId={selection.startsWith("new:")?selection.slice(4):undefined} onSelectLayout={select} onLayoutsChange={setLayouts} onRename={()=>{setName(current?.name??"");setError("");setRenaming(true);}} onCreateSpaces={props.onCreateLinkedSpaces ?? (beds=>props.onCreateSpaces(beds,false))} />}
+    </>:<BlankGardenLayout key={`${selection.startsWith("new")?selection:current?.id??selection}:${coverRevision}`} userId={userId} gardenId={gardenId} spaces={props.spaces} rotationPanel={blueprint} draftLabels={labels} startInPreview={props.reopenLayout===selection} year={props.year} frost={props.frost} mapDate={props.mapDate} onMapDate={props.onMapDate} onReplay={props.onReplay} onOpenSpace={props.onOpenSpace} onBack={()=>select(selection.startsWith("new")?"gallery":"saved")} initialItemId={initialBedId} selectedLayoutId={selection} onNewLayout={()=>select("gallery")} initialTemplateId={selection.startsWith("new:")?selection.slice(4):undefined} onSelectLayout={select} onLayoutsChange={setLayouts} onRename={()=>{setName(current?.name??"");setError("");setRenaming(true);}} onCreateSpaces={props.onCreateLinkedSpaces ?? (beds=>props.onCreateSpaces(beds,false))} />}
     {renaming&&<Dialog title="Rename layout" onClose={()=>setRenaming(false)}><form onSubmit={e=>{e.preventDefault();rename();}}><label>Layout name<input maxLength={100} required value={name} onChange={e=>setName(e.target.value)} className="seasonal-input mt-2 w-full rounded-xl border p-3"/></label>{error&&<p role="alert">{error}</p>}<button type="submit" className="seasonal-button mt-4 rounded-xl p-3">Save name</button></form></Dialog>}
   </section>;
 }

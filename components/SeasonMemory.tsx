@@ -6,6 +6,7 @@ import type {Plant,Space} from '@/lib/garden';
 import {transact} from '@/lib/photo-local';
 import {photoRequest,type PhotoEntry} from '@/lib/photo-cloud';
 import {supabase} from '@/lib/supabase';
+import {cropFamily} from "@/lib/garden-rotation";
 import type {BedDraft,DraftRecord} from '@/lib/bed-draft';
 import {blueprintRows,carryForward,coordinate,eligibleMemoryEntries,outcomes,photoFingerprint,type MemoryPhoto,type Outcome,type SeasonPin} from '@/lib/season-memory';
 import {replayMonths} from '@/lib/bed-replay';
@@ -14,6 +15,7 @@ import styles from './SeasonMemory.module.css';
 type Context={owner:string;garden:string;space:string};
 type Props={bed:string;year:number;plants:readonly Plant[];pins:readonly SeasonPin[];
  onPins:(pins:SeasonPin[])=>Promise<boolean>;context?:Context;example?:readonly MemoryPhoto[];
+ onRotationPlan?:()=>void;
  draftGardens?:{id:string;name:string}[];onCreateDraftBed?:(draft:BedDraft,id:string,name:string)=>Promise<boolean>;
  month?:number;canvas?:ReactNode;dimensions?:Pick<Space,'length_feet'|'width_feet'|'diameter_inches'>;busy?:boolean};
 type DraftPlants=ReturnType<typeof carryForward>;
@@ -81,7 +83,7 @@ function useMemoryJournal(context:Context|undefined,year:number,example:readonly
  return {photos:example ?? local,status,refresh:()=>reload(v=>v+1)};
 }
 
-export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,context,example,dimensions,busy=false,draftGardens=[],onCreateDraftBed}:Props){
+export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,context,example,dimensions,busy=false,onRotationPlan,draftGardens=[],onCreateDraftBed}:Props){
  const panelId=useId();
  const photoSelect=useRef<HTMLSelectElement>(null);
  const pinPreview=useRef<HTMLElement>(null);
@@ -148,10 +150,12 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
   const next:SeasonPin={id:crypto.randomUUID(),photo:picked.id,date:picked.date,plantId:plants.some(p=>p.id===plantId)?plantId:'',outcome,...position};
   if(await update([...pins,next],'Photo pin saved.')){setSelected(next.id);setGalleryPhoto(undefined);setAll(true);setPhotoId('');}
  }
+ function initialChoice(row:(typeof rows)[number]){return row.tags.includes("Skip next year")?"":row.tags.includes("Shaded out")?"move":row.winner?"keep":"";}
  function createDraft(){
   const used:Record<string,'keep'|'move'>={};
-  for(const {plant,winner} of rows){
-   const current=choices[plant.id]??(winner?'keep':'');
+  for(const row of rows){
+   const {plant}=row;
+   const current=choices[plant.id]??initialChoice(row);
    if(current) used[plant.id]=current;
   }
   const next=carryForward(plants,used,()=>crypto.randomUUID());
@@ -327,10 +331,14 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
    </form>
   </>:<>
    <p><b>{year+1} blueprint · {bed}</b></p>
-   <p>Plants marked Thrived start selected. Review the cautions before carrying plants forward. Photos, old planting dates, and garden logs are not copied.</p>
+   {onRotationPlan&&<div className={styles.draft}>
+    <p>Choose where crops move in the garden map’s Rotation Blueprint. It saves proposed placements in this browser without changing beds.</p>
+    <button type="button" onClick={onRotationPlan}>Open garden rotation plan</button>
+   </div>}
+   <p>Review what thrived and what struggled before carrying plants forward. For next year, choose a different crop family where possible. Photos, old planting dates, and garden logs are not copied.</p>
    <div className={styles.rows}>{rows.map(({plant,tags,caution,winner})=><div key={plant.id} className={styles.row}>
-    <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
-    <label><span className={styles.sr}>Decision for {label(plant)}</span><select value={choices[plant.id]??(winner?'keep':'')} onChange={e=>e.target.value?changeChoice(plant.id,e.target.value):skip(plant.id)}><option value="">Leave out</option><option value="keep">Keep in this bed</option><option value="move">Move</option></select></label>
+    <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{winner&&cropFamily(plant)&&<p>Thrived here · consider a bed that did not grow the {cropFamily(plant).toLowerCase()} family.</p>}{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
+    <label><span className={styles.sr}>Decision for {label(plant)}</span><select value={choices[plant.id]??initialChoice({plant,tags,caution,winner})} onChange={e=>e.target.value?changeChoice(plant.id,e.target.value):skip(plant.id)}><option value="">Leave out</option><option value="keep">Keep in this bed</option><option value="move">Move</option></select></label>
    </div>)}</div>
    <button className={styles.primary} type="button" onClick={createDraft}>Build {year+1} draft</button>
    {draft.length>0&&<article className={styles.draft} aria-label={String(year+1)+' draft'}>

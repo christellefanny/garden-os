@@ -103,3 +103,5 @@
 .canvas>p{grid-column:1/-1;text-align:center;font-size:.74rem}
 @media(max-width:650px){.head{gap:.4rem}.months button{min-height:44px}.canvas{gap:.35rem}}
 @media(max-width:375px){.canvas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sharedArtwork{width:100%;height:auto;aspect-ratio:5/3;display:block;overflow:hidden;border-radius:.3rem}
+.replay[data-compact=true] .standaloneCanvas{max-width:24rem;margin-inline:auto}

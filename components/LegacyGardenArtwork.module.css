@@ -32,3 +32,9 @@
 .stoneEdge { left:0; width:2.1%; }
 .grassEdge { right:0; width:2.5%; }
 .bedEmoji { margin-inline-end:.27em; font-size:.92em; }
+.bedLabel{display:block}
+.stage{display:none}
+.stage span{display:block;font-weight:500;margin-top:.15em}
+.layoutCueWidth{container-type:inline-size}
+@container(min-width:625px){.stage{display:block;margin-top:.24em;font-size:.88em;color:#385739}}
+@container(min-width:625px){.cards{display:none!important}}

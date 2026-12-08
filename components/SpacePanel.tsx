@@ -5,6 +5,8 @@ import BedReplay from "@/components/BedReplay";
 import type {BedDraft} from "@/lib/bed-draft";
 import SeasonMemory from "@/components/SeasonMemory";
 import {isSeasonPin,type SeasonPin} from "@/lib/season-memory";
+import type {GardenMonth} from "@/lib/garden-progression";
+import type {IllustratedBed} from "@/lib/illustrated-garden";
 import type {ReplayRegion} from "@/lib/bed-replay";
 import type { VaultPlant } from "@/components/PlantVault";
 import { plantChoices, resolvePlantCategory } from "@/lib/plant-picker";
@@ -39,9 +41,9 @@ export default function SpacePanel({
   initialCrop,
   initialPanel = "plants",
   fullPage = false,
-  replayMonth,
-  onReplayMonth,
-  onOpenReplay,
+  replayMonth,replayYear,crossYear,artwork,
+  onReplayMonth,onReplayDate,
+  onOpenReplay,onRotationPlan,
   focusPage,
   onClose,
   onEdit,
@@ -65,9 +67,9 @@ export default function SpacePanel({
   initialCrop?: string;
   initialPanel?: "plants" | "replay";
   fullPage?: boolean;
-  replayMonth?: number;
+  replayMonth?: number;replayYear?:number;crossYear?:boolean;artwork?:IllustratedBed;onReplayDate?:(date:GardenMonth)=>void;
   onReplayMonth?: (month:number)=>void;
-  onOpenReplay?: ()=>void;
+  onOpenReplay?: ()=>void;onRotationPlan?:()=>void;
   focusPage?: (section:HTMLElement|null)=>void;
   onClose: () => void;
   onEdit: () => void;
@@ -227,9 +229,9 @@ export default function SpacePanel({
       )}
 
       <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>onOpenReplay ? onOpenReplay() : setPanel("replay")}>Bed Replay</button></div>
-      {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} replayMonth={replayMonth} onReplayMonth={onReplayMonth} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
+      {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} replayYear={replayYear} crossYear={crossYear} artwork={artwork} onReplayDate={onReplayDate} replayMonth={replayMonth} onReplayMonth={onReplayMonth} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
         memory={(month,canvas)=><SeasonMemory canvas={canvas} bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
-          context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins} draftGardens={draftGardens} onCreateDraftBed={onCreateDraftBed}/>}/></div>}
+          context={{owner:userId,garden:space.garden_id,space:space.id}} onRotationPlan={onRotationPlan} onPins={onSavePins} draftGardens={draftGardens} onCreateDraftBed={onCreateDraftBed}/>}/></div>}
       <section hidden={panel!=="plants"} className="space-plants-panel mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="seasonal-heading text-xl font-bold">Plants</h3>
@@ -528,7 +530,7 @@ export default function SpacePanel({
       </details>
   </>;
   if (!fullPage) return <Dialog title={space.name} onClose={onClose} wide={panel==="replay"} titleContent={title}>{content}</Dialog>;
-  return <section className="interior-page" tabIndex={-1} ref={focusPage} aria-label={`Bed Replay for ${space.name}`}>
+  return <section className="interior-page bed-replay-page" data-compact={new Set(details.plants.map(p=>p.name.trim().toLowerCase())).size===1} tabIndex={-1} ref={focusPage} aria-label={`Bed Replay for ${space.name}`}>
     <button type="button" onClick={onClose} className="seasonal-outline mb-3 min-h-11 rounded-lg border px-4 text-sm">← Back to {gardenName || "garden"}</button>
     <InteriorHeader title={space.name} eyebrow={gardenName ? `${gardenName} · Bed Replay` : "Bed Replay"}
       description="Follow this bed through the season, from planting to harvest and photo memories."/>
