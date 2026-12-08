@@ -33,6 +33,8 @@ import { loadCalendarOptions } from "@/lib/growing-calendar";
 import NewGardenModal from "@/components/NewGardenModal";
 import SpaceEditor, { type SpaceInput } from "@/components/SpaceEditor";
 import SpacePanel from "@/components/SpacePanel";
+import GardenReplay from "@/components/GardenReplay";
+import { clearReplayPage, monthForGarden, readReplayPage, type ReplayPage } from "@/lib/garden-replay";
 import {materializeBedDraft,type BedDraft} from "@/lib/bed-draft";
 import PlantPlanner from "@/components/PlantPlanner";
 import GrowingCalendarNavigation from "@/components/GrowingCalendarNavigation";
@@ -74,6 +76,10 @@ function readGardenPageFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   return params.get("view") === "my-gardens" ? params.get("garden") : null;
+}
+
+function replayFromUrl() {
+  return typeof window === "undefined" ? null : readReplayPage(new URLSearchParams(window.location.search));
 }
 
 function inspect(space: Space) {
@@ -138,6 +144,7 @@ export default function GardenWorkspace({
   const [layoutTemplate,setLayoutTemplate]=useState<string|undefined>();
   const [layoutSpace, setLayoutSpace] = useState<string | undefined>();
   const [layoutBed, setLayoutBed] = useState<string | undefined>();
+  const [replayPage,setReplayPage] = useState<ReplayPage|null>(replayFromUrl);
   const [gardenPageId, setGardenPageId] = useState<string | null>(readGardenPageFromUrl);
   const [selectedGardenId, setGardenId] = useState(initialGardens[0]?.id ?? "");
   const gardenId = gardenPageId ?? (gardens.some((g) => g.id === selectedGardenId) ? selectedGardenId : (gardens[0]?.id ?? ""));
@@ -146,10 +153,7 @@ export default function GardenWorkspace({
   const [busy, setBusy] = useState(false);
   const [importCandidate, setImportCandidate] = useState<Space | null>(null);
   const [editor, setEditor] = useState<"new" | string | null>(null);
-  const [openSpace, setOpenSpace] = useState<{id:string;panel:"plants"|"replay"} | null>(null);
-  function setOpenId(id:string | null) {
-    setOpenSpace(id ? {id,panel:"plants"} : null);
-  }
+  const [openId, setOpenId] = useState<string|null>(null);
   const [plannerCrop, setPlannerCrop] = useState("");
   const [plantSpacing, setPlantSpacing] = useState<number | undefined>();
   const [planner, setPlanner] = useState(false);
@@ -187,6 +191,8 @@ export default function GardenWorkspace({
     const url = new URL(window.location.href);
     url.searchParams.set("view", pageView(next));
     url.searchParams.delete("garden");
+    clearReplayPage(url.searchParams);
+    setReplayPage(null);
     setGardenPageId(null);
     setEditor(null);
     setAddingFirstPlant(false);
@@ -205,9 +211,10 @@ export default function GardenWorkspace({
       const next = readPageFromUrl(guestMode);
       setPage(next);
       setGardenPageId(readGardenPageFromUrl());
+      setReplayPage(replayFromUrl());
       setEditor(null);
       setAddingFirstPlant(false);
-      setOpenSpace(null);
+      setOpenId(null);
       setGardenForm(null);
       setVaultOpen(next === "Plant Vault");
       setLayoutOpen(next === "Garden Layout");
@@ -243,7 +250,36 @@ export default function GardenWorkspace({
   const archivedSpaces = gardenSpaces.filter(
     (s) => summaries.get(s.id)?.details?.archived,
   );
-  const opened = activeSpaces.find((s) => s.id === openSpace?.id);
+  const replayVisible = page==="My Gardens" && !!gardenPageId && !!replayPage;
+  const replayMonth = replayPage?.month ?? monthForGarden(garden?.year ?? new Date().getFullYear());
+  const replayBed = replayVisible ? activeSpaces.find(space=>space.id===replayPage.bed) : undefined;
+  const modalSpace = activeSpaces.find(space=>space.id===openId);
+  const opened = modalSpace ?? replayBed;
+  function writeReplay(bed:string|null,month:number,replace:boolean) {
+    if (!garden) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("view","my-gardens");
+    url.searchParams.set("garden",garden.id);
+    url.searchParams.set("replay","1");
+    url.searchParams.set("month",String(month));
+    if (bed) url.searchParams.set("bed",bed);
+    else url.searchParams.delete("bed");
+    if (url.href!==window.location.href) {
+      if (replace) window.history.replaceState(null,"",url);
+      else window.history.pushState(null,"",url);
+    }
+    setReplayPage({bed,month});
+  }
+  function openReplay(bed:string|null=null) {
+    if (!garden) return;
+    focusGardenSection.current=true;
+    setGardenPageId(garden.id);
+    setPage("My Gardens"); setVaultOpen(false); setCalendarOpen(false); setLayoutOpen(false);
+    setOpenId(null); setEditor(null); setPlantSpacing(undefined); setPlannerCrop("");
+    setGardenForm(null); setSearchInput(null); setNotice("");
+    writeReplay(bed,replayMonth,false);
+    window.scrollTo({top:0,behavior:"auto"});
+  }
   const editing = activeSpaces.find((s) => s.id === editor);
 
   function openGarden(id: string) {
@@ -251,6 +287,8 @@ export default function GardenWorkspace({
     const url = new URL(window.location.href);
     url.searchParams.set("view", "my-gardens");
     url.searchParams.set("garden", id);
+    clearReplayPage(url.searchParams);
+    setReplayPage(null);
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
     setGardenPageId(id);
     setPage("My Gardens");
@@ -857,7 +895,13 @@ export default function GardenWorkspace({
             <div className="beginner-guide-task"><AddTaskButton userId={userId} announceSaved secondary /></div>
           </>}
           {page === "Flower Garden" && <><button type="button" onClick={()=>navigate("My Gardens")} className="seasonal-outline mb-2 min-h-11 rounded-lg border px-4 text-sm">← Back to My Gardens</button><FlowersPage plants={vault} userId={userId} /></>}
-          {page === "My Gardens" && (
+          {replayVisible && garden && (!replayPage.bed || !replayBed || !!summaries.get(replayBed.id)?.error) &&
+            <GardenReplay key={garden.id} garden={garden} userId={userId} month={replayMonth}
+              frost={replayFrost(userId,growingLocation?.lastSpringFrost)}
+              spaces={activeSpaces.map(space=>({space,details:summaries.get(space.id)?.details ?? null}))}
+              onMonth={month=>writeReplay(null,month,true)} onOpenBed={openReplay} focusPage={gardenSectionRef}
+              onBack={()=>openGarden(garden.id)} />}
+          {page === "My Gardens" && (!replayVisible || !garden) && (
             <section className="interior-page gardens-page" aria-label="My Gardens" tabIndex={-1} ref={gardenSectionRef}>
               {gardenPageId && <button type="button" onClick={() => navigate("My Gardens")} className="seasonal-outline mb-2 min-h-11 rounded-lg border px-4 text-sm">← All gardens</button>}
               {gardenPageId && !garden ? <InteriorHeader title="Garden unavailable" eyebrow="Your garden" description="Return to All gardens to choose another garden." /> : <GardenCollection
@@ -883,6 +927,7 @@ export default function GardenWorkspace({
               >
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{garden?.name || "Create your first garden"}</p><p className="seasonal-muted mt-1 text-xs">A place for your plans, plants, and progress.</p></div>
                 <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={()=>openReplay()} className="seasonal-button min-h-11 rounded-xl px-4 text-sm font-bold">Garden Replay</button>
                   <button type="button" onClick={()=>{navigate("Garden Layout");setLayoutSpace(activeSpaces[0]?.id);}} className="seasonal-outline min-h-11 rounded-xl border px-4">Plan &amp; Design</button>
                   <button type="button" onClick={()=>navigate("Growing Calendar")} className="seasonal-outline min-h-11 rounded-xl border px-4">Calendar</button>
                   <button type="button" onClick={()=>setPlanner(true)} className="seasonal-outline min-h-11 rounded-xl border px-4">Plant planner</button>
@@ -1018,8 +1063,7 @@ export default function GardenWorkspace({
                               aria-label={`Bed Replay for ${s.name}`}
                               aria-describedby="garden-bed-replay-hint"
                               onClick={()=>{
-                                setPlannerCrop("");setPlantSpacing(undefined);
-                                setOpenSpace({id:s.id,panel:"replay"});
+                                openReplay(s.id);
                               }}
                             >Bed Replay</button>}
                           </div>
@@ -1163,7 +1207,7 @@ export default function GardenWorkspace({
           )}
           {opened && !summaries.get(opened.id)?.error && (
             <SpacePanel
-              key={opened.id}
+              key={`${opened.id}:${modalSpace?"modal":"page"}`}
               space={opened}
               vault={vault}
               gardenName={garden?.name ?? ""}
@@ -1175,8 +1219,13 @@ export default function GardenWorkspace({
               busy={busy}
               initialSpacing={plantSpacing}
               initialCrop={plannerCrop}
-              initialPanel={openSpace?.panel}
-              onClose={() => setOpenId(null)}
+              fullPage={!modalSpace}
+              initialPanel={modalSpace ? "plants" : "replay"}
+              replayMonth={modalSpace ? undefined : replayMonth}
+              onReplayMonth={modalSpace ? undefined : month=>writeReplay(opened.id,month,true)}
+              onOpenReplay={modalSpace ? ()=>openReplay(opened.id) : undefined}
+              focusPage={modalSpace ? undefined : gardenSectionRef}
+              onClose={() => modalSpace ? setOpenId(null) : openReplay()}
               onRename={(name,updatedAt)=>saveSpaceName(opened.id,name,updatedAt)}
               onEdit={() => {
                 setOpenId(null);

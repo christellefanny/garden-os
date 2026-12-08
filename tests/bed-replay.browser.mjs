@@ -61,8 +61,8 @@ try {
  await page.goto(base+'/?view=my-gardens');
  await page.getByRole('button',{name:/Kitchen Garden.*Explore garden/}).click();
  await page.getByRole('button',{name:'Patio Bed',exact:true}).click();
- const dialog=page.getByRole('dialog',{name:'Patio Bed',exact:true});
- await dialog.getByRole('button',{name:'Bed Replay',exact:true}).click();
+ await page.getByRole('dialog',{name:'Patio Bed',exact:true}).getByRole('button',{name:'Bed Replay',exact:true}).click();
+ const dialog=page.getByRole('region',{name:'Bed Replay for Patio Bed',exact:true});
  await dialog.getByText('Spring frost reference: Apr 21').waitFor();
  await dialog.getByRole('button',{name:'August',exact:true}).click();
  assert.equal(await dialog.getByText('Open spot',{exact:true}).count(),0);
@@ -123,7 +123,7 @@ try {
    await card.screenshot({path:process.env.REPLAY_ENTRY_SCREENSHOT,animations:'disabled',style:'nextjs-portal{display:none!important}'});
   }
   await entry.click();
-  const dialog=page.getByRole('dialog',{name:'Garlic Bed',exact:true});
+  const dialog=page.getByRole('region',{name:'Bed Replay for Garlic Bed',exact:true});
   assert.equal(await dialog.getByRole('button',{name:'Bed Replay',exact:true}).getAttribute('aria-pressed'),'true');
   const replay=dialog.getByRole('region',{name:'Bed replay'});
   await replay.getByText('December 2026',{exact:true}).waitFor();
@@ -145,14 +145,16 @@ try {
   await replay.getByLabel('Replay year').selectOption('2026');
   await replay.getByRole('button',{name:'June',exact:true}).click();
   await replay.getByText('Planted later that year: Nov 7.',{exact:true}).waitFor();
-  await dialog.getByRole('button',{name:'Close dialog'}).click();
-  await entry.evaluate(el=>{if(el!==document.activeElement) throw Error('Focus did not return to Bed Replay');});
+  await dialog.getByRole('button',{name:/Back to Garden Replay/}).click();
+  const overview=page.getByRole('region',{name:'Garden Replay',exact:true});
+  await overview.getByRole('button',{name:/Back to Kitchen Garden/}).click();
   await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
-  assert.equal(await dialog.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
-  await dialog.getByRole('button',{name:'Close dialog'}).click();
+  const details=page.getByRole('dialog',{name:'Garlic Bed',exact:true});
+  assert.equal(await details.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
+  await details.getByRole('button',{name:'Close dialog'}).click();
   for(const [index,other] of otherBeds.entries()) {
    await page.getByRole('button',{name:'Bed Replay for '+other.name,exact:true}).click();
-   const current=page.getByRole('dialog',{name:other.name,exact:true});
+   const current=page.getByRole('region',{name:'Bed Replay for '+other.name,exact:true});
    const timeline=current.getByRole('region',{name:'Bed replay'});
    const months=timeline.getByRole('group',{name:'Jump to month'}).getByRole('button');
    assert.equal(await months.count(),12,other.type);
@@ -182,7 +184,8 @@ try {
     await timeline.getByRole('heading',{name:'Zinnia',exact:true}).waitFor();
     assert.equal(await timeline.getByRole('heading',{name:'Basil',exact:true}).count(),0);
    }
-   await current.getByRole('button',{name:'Close dialog'}).click();
+   await current.getByRole('button',{name:/Back to Garden Replay/}).click();
+   await overview.getByRole('button',{name:/Back to Kitchen Garden/}).click();
   }
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-guest-data'))),{gardens:[winterGarden],spaces});
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-calendar-guest'))),calendar);
