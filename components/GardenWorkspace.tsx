@@ -33,7 +33,6 @@ import { loadCalendarOptions } from "@/lib/growing-calendar";
 import NewGardenModal from "@/components/NewGardenModal";
 import SpaceEditor, { type SpaceInput } from "@/components/SpaceEditor";
 import SpacePanel from "@/components/SpacePanel";
-import EditableSpaceName from "@/components/EditableSpaceName";
 import {materializeBedDraft,type BedDraft} from "@/lib/bed-draft";
 import PlantPlanner from "@/components/PlantPlanner";
 import GrowingCalendarNavigation from "@/components/GrowingCalendarNavigation";
@@ -1000,11 +999,19 @@ export default function GardenWorkspace({
                         <SpacePortrait name={s.name} details={summary.details} vault={vault}/>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                            <EditableSpaceName name={s.name} updatedAt={s.updated_at} busy={busy} heading="h3"
-                              onSave={(name,updatedAt)=>saveSpaceName(s.id,name,updatedAt)}/>
-                            {!summary.error && <button type="button" aria-label={`View bed details for ${s.name}`}
-                              className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"
-                              onClick={()=>{setPlannerCrop("");setPlantSpacing(undefined);setOpenId(s.id);}}>View details</button>}
+                            <h3 className="seasonal-heading break-words text-2xl font-bold">
+                              <button
+                                type="button"
+                                disabled={!!summary.error}
+                                onClick={() => {
+                                  setPlannerCrop(""); setPlantSpacing(undefined);
+                                  setOpenId(s.id);
+                                }}
+                                className="min-h-11 max-w-full rounded-lg text-left break-words hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed"
+                              >
+                                {s.name}
+                              </button>
+                            </h3>
                             {!summary.error && <button
                               type="button"
                               className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"

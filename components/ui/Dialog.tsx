@@ -8,12 +8,14 @@ export default function Dialog({
   children,
   headerActions,
   titleContent,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   headerActions?: ReactNode;
   titleContent?: ReactNode;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -48,7 +50,7 @@ export default function Dialog({
         event.preventDefault();
         onClose();
       }}
-      className="seasonal-card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border p-5 text-[var(--foreground)] shadow-xl backdrop:bg-black/50 sm:p-7"
+      className={`seasonal-card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border p-5 text-[var(--foreground)] shadow-xl backdrop:bg-black/50 sm:p-7 ${wide ? "max-w-7xl" : "max-w-2xl"}`}
     >
       <div className="mb-5 flex items-start justify-between gap-3">
         {titleContent ?? <h2 id={headingId} className="seasonal-heading text-2xl font-black">

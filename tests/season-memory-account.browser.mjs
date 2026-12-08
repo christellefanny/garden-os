@@ -1,4 +1,4 @@
-import {chromium} from '@playwright/test';
+import {chromium,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {buildGrowingTasks} from '../lib/growing-calendar.ts';
@@ -46,7 +46,7 @@ async function open(email){
 }
 async function memory(p,bedName=bed.name){
  await p.goto(base+'/?view=my-gardens&garden='+garden.id);
- await p.getByRole('button',{name:`View bed details for ${bedName}`,exact:true}).click();
+ await p.getByRole('button',{name:`${bedName}`,exact:true}).click();
  const d=p.getByRole('dialog',{name:bedName,exact:true});
  await d.getByRole('button',{name:'Bed Replay',exact:true}).click();
  await d.getByRole('button',{name:'August',exact:true}).click();
@@ -64,7 +64,10 @@ try{
  landing.on('pageerror',e=>errors.push(e.message));
  await landing.goto(base);
  await landing.getByRole('link',{name:'Try the sample Bed Replay',exact:true}).click();
- await landing.getByRole('button',{name:'August',exact:true}).click();
+ await expect(async () => {
+  await landing.getByRole('button',{name:'August',exact:true}).click();
+  await expect(landing.getByRole('slider',{name:'Replay month'})).toHaveAttribute('aria-valuetext','August',{timeout:500});
+ }).toPass({timeout:8000});
  await landing.getByRole('button',{name:/Open photo pin: August tomato harvest/}).waitFor();
  assert.deepEqual(errors,[]);
  await first.close();
