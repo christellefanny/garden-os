@@ -146,6 +146,7 @@ export default function GardenWorkspace({
   const [layoutTemplate,setLayoutTemplate]=useState<string|undefined>();
   const [layoutSpace, setLayoutSpace] = useState<string | undefined>();
   const [layoutBed, setLayoutBed] = useState<string | undefined>();
+  const [rotationRequest,openRotation]=useState(0);
   const [mapOrigin,setMapOrigin]=useState<ReplayOrigin|null>(null);
   const [mapMonth,setMapMonth]=useState<GardenMonth|null>(()=>{
     if(typeof window==="undefined")return null;
@@ -200,7 +201,7 @@ export default function GardenWorkspace({
     url.searchParams.set("view", pageView(next));
     url.searchParams.delete("garden");
     clearReplayPage(url.searchParams);
-    setReplayPage(null);setMapOrigin(null);setMapMonth(null);
+    setReplayPage(null);setMapOrigin(null);setMapMonth(null);openRotation(0);
     setGardenPageId(null);
     setEditor(null);
     setAddingFirstPlant(false);
@@ -315,6 +316,21 @@ export default function GardenWorkspace({
     if(from)url.searchParams.set("layoutFrom",from);
     window.history.replaceState(null,"",url);
     setReplayPage(null);setMapOrigin(null);
+  }
+  function openRotationPlan(){
+    if(!garden)return;
+    if(mapOpen){closeMapReplay();openRotation(n=>n+1);return;}
+    setLayoutSpace(undefined);setLayoutBed(undefined);setLayoutTemplate(undefined);setLayoutVisit(n=>n+1);
+    setGardenId(garden.id);setOpenId(null);setEditor(null);setReplayPage(null);setGardenPageId(null);
+    setPage("Garden Layout");setLayoutOpen(true);setVaultOpen(false);setCalendarOpen(false);
+    const url=new URL(window.location.href);
+    clearReplayPage(url.searchParams);
+    url.searchParams.set("view",pageView("Garden Layout"));
+    url.searchParams.set("layoutFrom","growing-spaces");
+    url.searchParams.set("garden",garden.id);
+    window.history.pushState(null,"",url);
+    openRotation(n=>n+1);
+    window.scrollTo({top:0,behavior:"auto"});
   }
   function openReplay(bed:string) {
     if (!garden) return;
@@ -913,7 +929,7 @@ export default function GardenWorkspace({
               gardenName={garden?.name ?? "your garden"}
               spaces={activeSpaces}
               year={garden?.year} frost={replayFrost(userId,growingLocation?.lastSpringFrost)}
-              mapDate={mapDate} onMapDate={setMapMonth} onReplay={openMapReplay}
+              mapDate={mapDate} onMapDate={setMapMonth} onReplay={openMapReplay} rotationRequest={rotationRequest}
               reopenLayout={typeof window!=="undefined"?new URLSearchParams(window.location.search).get("layoutFrom")||undefined:undefined}
               onOpenSpace={(spaceId) => {
                 setPlannerCrop(""); setPlantSpacing(undefined);
@@ -1269,6 +1285,7 @@ export default function GardenWorkspace({
               artwork={!modalSpace?(mapOpen?(mapOrigin?.art??(replayPage?.layout==="original"?originalArtwork(opened.id):undefined)):originalArtwork(opened.id)):undefined}
               onReplayDate={modalSpace ? undefined : date=>writeReplay(opened.id,date.month,true,date.year)}
               onOpenReplay={modalSpace ? ()=>openReplay(opened.id) : undefined}
+              onRotationPlan={modalSpace?undefined:openRotationPlan}
               focusPage={modalSpace ? undefined : gardenSectionRef}
               onClose={() => modalSpace ? setOpenId(null) : mapOpen?closeMapReplay():openGarden(opened.garden_id)}
               onRename={(name,updatedAt)=>saveSpaceName(opened.id,name,updatedAt)}

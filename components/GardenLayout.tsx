@@ -23,7 +23,7 @@ import {mapCue,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progressio
 import { containerStyles } from "@/lib/container-art";
 const PhotoGardenLayout = dynamic(() => import("@/components/PhotoGardenLayout"), { loading: () => <p role="status">Opening photo planner…</p> });
 
-export default function GardenLayout(props:{userId:string;gardenId:string;gardenName:string;year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(spaceId:string,origin:ReplayOrigin)=>void;reopenLayout?:string;initialBedId?:string;initialSpaceId?:string;initialTemplateId?:string;spaces:Space[];onOpenSpace:(spaceId:string)=>void;onClose:()=>void;onCreateSpaces:(beds:Bed[],excludePeppers?:boolean)=>Promise<number|null>;onCreateLinkedSpaces?:(beds:Bed[])=>Promise<number|null>}) {
+export default function GardenLayout(props:{userId:string;gardenId:string;gardenName:string;year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(spaceId:string,origin:ReplayOrigin)=>void;rotationRequest?:number;reopenLayout?:string;initialBedId?:string;initialSpaceId?:string;initialTemplateId?:string;spaces:Space[];onOpenSpace:(spaceId:string)=>void;onClose:()=>void;onCreateSpaces:(beds:Bed[],excludePeppers?:boolean)=>Promise<number|null>;onCreateLinkedSpaces?:(beds:Bed[])=>Promise<number|null>}) {
   const {userId,gardenId,initialBedId}=props;
   const customKey=`garden-os-custom-layouts-v1-${userId}-${gardenId}`;
   const selectionKey=`garden-os-layout-selection-${userId}-${gardenId}`;
@@ -50,7 +50,9 @@ export default function GardenLayout(props:{userId:string;gardenId:string;garden
   const rotation=props.year ? rotationRows(props.spaces,props.year) : [];
   const rotationKey=`atelier-rotation-draft-v1-${userId}-${gardenId}-${(props.year??0)+1}`;
   const [choices,setChoices]=useState<RotationChoices>({});
-  const [draftView,setDraftView]=useState(false);
+  const [draftView,setDraftView]=useState(Boolean(props.rotationRequest));
+  const rotationRequest=props.rotationRequest;
+  useEffect(()=>{if(rotationRequest)queueMicrotask(()=>setDraftView(true));},[rotationRequest]);
   useEffect(()=>{
     queueMicrotask(()=>{
       try{const data=localStorage.getItem(rotationKey);if(data)setChoices(JSON.parse(data).choices??{});}catch{/* Start with an empty draft. */}

@@ -56,6 +56,9 @@ test('rotation retains manual choices, fills safe slots and saves choices withou
  assert.equal(moves.filter(t=>t==='o').length,1);
  assert.equal(moves.includes('s'),false);
  assert.equal(moves.includes('g'),false);
+ const freed={...choices};delete freed.g;
+ const suggestedAgain=rotationSuggestion(rows,freed);
+ assert.equal([suggestedAgain.p.target,suggestedAgain.t.target].filter(t=>t==='g').length,1);
  assert.deepEqual(readRotation(JSON.stringify({schema:1,choices}),rows),choices);
  assert.equal(JSON.stringify(records),before);
  assert.equal(rotationLabels(rows,{p:{action:'move',target:'o'},t:{action:'move',target:'o'}}).o,'Destination conflict');

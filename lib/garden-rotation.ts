@@ -1,6 +1,6 @@
 import {readDetails,type Plant,type Space} from './garden.ts';
 
-export type PlanChoice={action:'keep'|'move'|'omit';target?:string};
+export type PlanChoice={action:'keep'|'move'|'omit';target?:string;suggested?:true};
 export type RotationRow={id:string;name:string;crop:string;families:string[];sun:string;outcomes:string[]};
 export type RotationChoices=Record<string,PlanChoice>;
 export function cropFamily(plant:Pick<Plant,'name'>){
@@ -32,7 +32,8 @@ export const targetFor=(id:string,choice?:PlanChoice)=>choice?.action==='keep'?i
 export const sharesFamily=(a:RotationRow,b:RotationRow)=>a.families.some(f=>Boolean(f)&&b.families.includes(f));
 const sunCrops=(a:RotationRow)=>a.families.includes('Nightshade')||a.families.includes('Mallow')||a.outcomes.includes('Shaded out');
 export function rotationSuggestion(rows:readonly RotationRow[],choices:RotationChoices){
- const reserved=new Set(Object.entries(choices).map(([id,c])=>targetFor(id,c)).filter(Boolean));
+ const manual=Object.fromEntries(Object.entries(choices).filter(([,choice])=>!choice.suggested));
+ const reserved=new Set(Object.entries(manual).map(([id,c])=>targetFor(id,c)).filter(Boolean));
  const assigned=new Map<string,RotationRow>();
  function match(source:RotationRow,seen:Set<string>):boolean{
   for(const dest of rows){
@@ -45,11 +46,11 @@ export function rotationSuggestion(rows:readonly RotationRow[],choices:RotationC
   }
   return false;
  }
- const free=rows.filter(row=>row.crop&&!choices[row.id]).sort((a,b)=>Number(sunCrops(b))-Number(sunCrops(a)));
+ const free=rows.filter(row=>row.crop&&!manual[row.id]).sort((a,b)=>Number(sunCrops(b))-Number(sunCrops(a)));
  for(const row of free)if(row.families.length&&!row.families.includes('')&&!row.outcomes.includes('Skip next year'))match(row,new Set());
- const result={...choices};
- for(const row of free)result[row.id]={action:row.outcomes.includes('Skip next year')?'omit':'move'};
- for(const [target,source] of assigned)result[source.id]={action:'move',target};
+ const result={...manual};
+ for(const row of free)result[row.id]={action:row.outcomes.includes('Skip next year')?'omit':'move',suggested:true};
+ for(const [target,source] of assigned)result[source.id]={action:'move',target,suggested:true};
  return result;
 }
 export function readRotation(raw:string|null,rows:readonly RotationRow[]):RotationChoices{
@@ -59,7 +60,7 @@ export function readRotation(raw:string|null,rows:readonly RotationRow[]):Rotati
   return Object.fromEntries(rows.flatMap(row=>{
    const choice=value.choices[row.id] as PlanChoice|undefined;
    if(!choice||!['keep','move','omit'].includes(choice.action)||!row.crop)return [];
-   return [[row.id,{action:choice.action,...(choice.action==='move'&&rows.some(d=>d.id===choice.target&&d.id!==row.id)?{target:choice.target}:{})}]];
+   return [[row.id,{action:choice.action,...(choice.suggested===true?{suggested:true as const}:{}),...(choice.action==='move'&&rows.some(d=>d.id===choice.target&&d.id!==row.id)?{target:choice.target}:{})}]];
   }));
  }catch{return {};}
 }

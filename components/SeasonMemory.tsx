@@ -15,6 +15,7 @@ import styles from './SeasonMemory.module.css';
 type Context={owner:string;garden:string;space:string};
 type Props={bed:string;year:number;plants:readonly Plant[];pins:readonly SeasonPin[];
  onPins:(pins:SeasonPin[])=>Promise<boolean>;context?:Context;example?:readonly MemoryPhoto[];
+ onRotationPlan?:()=>void;
  draftGardens?:{id:string;name:string}[];onCreateDraftBed?:(draft:BedDraft,id:string,name:string)=>Promise<boolean>;
  month?:number;canvas?:ReactNode;dimensions?:Pick<Space,'length_feet'|'width_feet'|'diameter_inches'>;busy?:boolean};
 type DraftPlants=ReturnType<typeof carryForward>;
@@ -82,7 +83,7 @@ function useMemoryJournal(context:Context|undefined,year:number,example:readonly
  return {photos:example ?? local,status,refresh:()=>reload(v=>v+1)};
 }
 
-export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,context,example,dimensions,busy=false,draftGardens=[],onCreateDraftBed}:Props){
+export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,context,example,dimensions,busy=false,onRotationPlan,draftGardens=[],onCreateDraftBed}:Props){
  const panelId=useId();
  const photoSelect=useRef<HTMLSelectElement>(null);
  const pinPreview=useRef<HTMLElement>(null);
@@ -330,6 +331,10 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
    </form>
   </>:<>
    <p><b>{year+1} blueprint · {bed}</b></p>
+   {onRotationPlan&&<div className={styles.draft}>
+    <p>Choose where crops move in the garden map’s Rotation Blueprint. It saves proposed placements in this browser without changing beds.</p>
+    <button type="button" onClick={onRotationPlan}>Open garden rotation plan</button>
+   </div>}
    <p>Review what thrived and what struggled before carrying plants forward. For next year, choose a different crop family where possible. Photos, old planting dates, and garden logs are not copied.</p>
    <div className={styles.rows}>{rows.map(({plant,tags,caution,winner})=><div key={plant.id} className={styles.row}>
     <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{winner&&cropFamily(plant)&&<p>Thrived here · consider a bed that did not grow the {cropFamily(plant).toLowerCase()} family.</p>}{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
