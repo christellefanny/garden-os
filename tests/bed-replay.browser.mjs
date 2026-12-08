@@ -113,9 +113,18 @@ try {
   },{winterGarden,spaces,calendar});
   await page.goto(base+'/?view=my-gardens');
   await page.getByRole('button',{name:/Kitchen Garden.*Explore garden/}).click();
-  await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
+  const entry=page.getByRole('button',{name:'Bed Replay for Garlic Bed',exact:true});
+  await entry.waitFor();
+  const hint=page.locator('#garden-bed-replay-hint');
+  assert.match(await hint.innerText(),/month by month/);
+  assert.equal(await entry.getAttribute('aria-describedby'),await hint.getAttribute('id'));
+  if(width===390 && process.env.REPLAY_ENTRY_SCREENSHOT) {
+   const card=page.locator('.growing-space-card').filter({has:entry});
+   await card.screenshot({path:process.env.REPLAY_ENTRY_SCREENSHOT,animations:'disabled',style:'nextjs-portal{display:none!important}'});
+  }
+  await entry.click();
   const dialog=page.getByRole('dialog',{name:'Garlic Bed',exact:true});
-  await dialog.getByRole('button',{name:'Bed Replay',exact:true}).click();
+  assert.equal(await dialog.getByRole('button',{name:'Bed Replay',exact:true}).getAttribute('aria-pressed'),'true');
   const replay=dialog.getByRole('region',{name:'Bed replay'});
   await replay.getByText('December 2026',{exact:true}).waitFor();
   await replay.getByText('Overwintering',{exact:true}).waitFor();
@@ -137,10 +146,13 @@ try {
   await replay.getByRole('button',{name:'June',exact:true}).click();
   await replay.getByText('Planted later that year: Nov 7.',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Close dialog'}).click();
+  await entry.evaluate(el=>{if(el!==document.activeElement) throw Error('Focus did not return to Bed Replay');});
+  await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
+  assert.equal(await dialog.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
+  await dialog.getByRole('button',{name:'Close dialog'}).click();
   for(const [index,other] of otherBeds.entries()) {
-   await page.getByRole('button',{name:other.name,exact:true}).click();
+   await page.getByRole('button',{name:'Bed Replay for '+other.name,exact:true}).click();
    const current=page.getByRole('dialog',{name:other.name,exact:true});
-   await current.getByRole('button',{name:'Bed Replay',exact:true}).click();
    const timeline=current.getByRole('region',{name:'Bed replay'});
    const months=timeline.getByRole('group',{name:'Jump to month'}).getByRole('button');
    assert.equal(await months.count(),12,other.type);
