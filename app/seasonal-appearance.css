@@ -258,3 +258,8 @@ html[data-season="winter"] {--workspace-wash:#e9eff1;--workspace-card:#f0f5f5;--
 @media(prefers-reduced-motion:reduce) {
   .conservatory-content,.conservatory-content :is(.modern-card,.interior-toolbar,.garden-collection-card) {transition:none;}
 }
+
+/* A replay palette lives on its workspace, not on the saved appearance setting. */
+.bed-replay-page{max-width:69rem;margin-inline:auto}
+.bed-replay-page[data-compact=true]{max-width:52rem}
+.seasonal-page[data-season] .bed-replay-page{background:var(--bg-canvas,var(--background));border-radius:1rem}

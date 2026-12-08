@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
+import GardenProgression from "@/components/GardenProgression";
+import progressionStyles from "./GardenProgression.module.css";
+import {explicitSpace,mapCue,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progression";
 import LayoutPlantArt from "@/components/LayoutPlantArt";
 import LayoutCoverPicker from "@/components/LayoutCoverPicker";
 import { validLayoutCover } from "@/lib/layout-cover";
@@ -69,6 +72,7 @@ export default function BlankGardenLayout({
   gardenId,
   spaces,
   onOpenSpace,
+  year,frost,mapDate,onMapDate,onReplay,rotationPanel,draftLabels,startInPreview=false,
   onBack,
   selectedLayoutId,
   onSelectLayout,
@@ -83,6 +87,8 @@ export default function BlankGardenLayout({
   gardenId: string;
   spaces: Space[];
   onOpenSpace: (id: string) => void;
+  rotationPanel?:React.ReactNode;draftLabels?:Record<string,string>;startInPreview?:boolean;
+  year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(id:string,origin:ReplayOrigin)=>void;
   onBack: () => void;
   selectedLayoutId: string;
   onSelectLayout: (id:string) => void;
@@ -96,8 +102,8 @@ export default function BlankGardenLayout({
   const storageKey = `garden-os-custom-layouts-v1-${userId}-${gardenId}`;
   const [layouts, setLayouts] = useState<Layout[]>(() => loadCustomLayouts(storageKey));
   const layoutId = selectedLayoutId;
-  const [view,setView]=useState<"garden"|"plan">("garden");
-  const [editing,setEditing]=useState(true);
+
+  const [editing,setEditing]=useState(!startInPreview);
   const [step,setStep]=useState(1);
   const [plantSearch,setPlantSearch]=useState("");
   const stepsRef=useRef<HTMLElement>(null);
@@ -171,6 +177,10 @@ export default function BlankGardenLayout({
   const actionX=actionItem?actionItem.x+(actionPlant?actionItem.w*(actionItem.kind==="Container"?25+actionPlant.x*.5:actionPlant.x)/100:0):0;
   const actionY=actionItem?actionItem.y+(actionPlant?actionItem.h*(actionItem.kind==="Container"?20+(actionPlant.y-50)*.1:actionPlant.y)/100:0):0;
   const gardenSpaces=spaces.filter(s=>s.garden_id===gardenId);
+  const replaySpace=(target:Item)=>{
+    const linked=explicitSpace(target,gardenSpaces);
+    return linked&&layout?.items.filter(i=>explicitSpace(i,gardenSpaces)?.id===linked.id).length===1?linked:undefined;
+  };
   const space = item ? gardenSpaces.find(s=>{if(item.spaceId)return s.id===item.spaceId;try{return JSON.parse(s.notes??"null")?.sourceLayoutId===item.id;}catch{return false;}}) : undefined;
   let plants: ReturnType<typeof readDetails>["plants"] = [],
     plantError = "";
@@ -370,7 +380,7 @@ export default function BlankGardenLayout({
     const decorations=safeDecorations(item.decorations),index=decorations.length;
     const plant={id:crypto.randomUUID(),plantId,...custom,...(item.kind==="Border"&&item.w>item.h*2?{x:20+(index%4)*20,y:50}:item.kind==="Border"&&item.h>item.w*2?{x:50,y:20+(index%4)*20}:{x:18+(index%3)*32,y:20+(Math.floor(index/3)%3)*30})};
     replaceItem({...item,decorations:[...decorations,plant]});
-    setSelectedPlant(plant.id);setHoveredAction(null);setShowItemActions(true);setView("garden");
+    setSelectedPlant(plant.id);setHoveredAction(null);setShowItemActions(true);
   }
   function removePlant(target:Item,plant:Decoration){
     if(!editing)return;setUndo(layouts);setUndoAction("removal");
@@ -459,7 +469,13 @@ export default function BlankGardenLayout({
         <>
           <nav ref={stepsRef} className="guided-layout-steps" aria-label="Garden design steps">{steps.map((label,index)=><button type="button" key={label} aria-current={step===index?"step":undefined} onClick={()=>goToStep(index)}><span>{index+1}</span>{label}</button>)}</nav>
           <div className="guided-layout-heading"><p className="modern-eyebrow">Step {step+1} of 4</p><h3 ref={stepHeading} tabIndex={-1}>{editing?stepTitles[step]:"Your garden preview"}</h3><p>{editing?stepHints[step]:"Take a look around. Continue editing whenever you’re ready."}</p></div>
-          <div className="guided-canvas-toolbar"><span>Drag to move · Tap to edit</span><div><button type="button" aria-pressed={view==="garden"} onClick={()=>setView("garden")}>Garden View</button><button type="button" aria-pressed={view==="plan"} onClick={()=>setView("plan")}>Plan View</button></div></div>
+          <div className="guided-canvas-toolbar"><span>{editing?"Drag to move · Tap to edit":"Select a linked bed to open its replay"}</span></div>
+          {!editing&&rotationPanel}
+          {!editing&&!draftLabels&&year&&mapDate&&onMapDate&&<GardenProgression year={year} date={mapDate} onDate={onMapDate}/>}
+          {!editing&&year&&mapDate&&<div className={progressionStyles.cards} aria-label="Bed stages">{layout.items.filter(target=>target.kind==="Bed"||target.kind==="Container").map(target=>{
+            const linked=replaySpace(target),cue=mapCue(linked,year,mapDate,frost);
+            return linked&&onReplay?<button type="button" key={target.id} onClick={()=>onReplay(linked.id,{date:mapDate,layout:layout.id})}><strong>{target.name}</strong><small>{draftLabels?.[linked.id]??(cue.label+(cue.detail?` · ${cue.detail}`:""))}</small></button>:<div key={target.id}><strong>{target.name}</strong><small>{cue.label}</small></div>;
+          })}</div>}
           <div className="guided-layout-workspace">
             <div
               ref={canvas}
@@ -471,10 +487,9 @@ export default function BlankGardenLayout({
               style={{
                 ...(photoSource?.aspectRatio&&Number.isFinite(photoSource.aspectRatio)&&photoSource.aspectRatio>=.25&&photoSource.aspectRatio<=4?{aspectRatio:photoSource.aspectRatio}:{}),
                 backgroundColor: safeColor(layout.color,"#f4f1e7"),
-                ...(view === "plan" ? {backgroundImage:"linear-gradient(#d7d0bb60 1px,transparent 1px),linear-gradient(90deg,#d7d0bb60 1px,transparent 1px)",backgroundSize:"5% 5%"}:{}),
               }}
             >
-              {view==="garden"&&footprint&&groundCovers.some(c=>c.id===layout.groundCover)&&<div className="layout-ground-area" data-ground-cover={layout.groundCover} aria-hidden="true" style={{...footprint,...surfaceAppearance(layout.groundCover)}}/>}
+              {footprint&&groundCovers.some(c=>c.id===layout.groundCover)&&<div className="layout-ground-area" data-ground-cover={layout.groundCover} aria-hidden="true" style={{...footprint,...surfaceAppearance(layout.groundCover)}}/>}
               {!layout.items.length && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 text-center">
                   <p className="layout-empty-hint max-w-xs">
@@ -501,8 +516,8 @@ export default function BlankGardenLayout({
                 >
                   <button
                     type="button"
-                    aria-label={`Select ${target.name}`}
-                    onClick={() => {setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);}}
+                    aria-label={!editing&&replaySpace(target)&&onReplay?`Bed Replay for ${target.name}`:`Select ${target.name}`}
+                    onClick={() => {const linked=replaySpace(target);if(!editing&&linked&&mapDate&&onReplay){onReplay(linked.id,{date:mapDate,layout:layout.id});return;}setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);}}
                     onFocus={()=>{setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);}}
                     onPointerDown={(event) => start(event, target, "move")}
                     onPointerMove={move}
@@ -530,22 +545,22 @@ export default function BlankGardenLayout({
                         });
                       }
                     }}
-                    data-illustrated={(target.kind==="Container"||target.kind==="Wall")&&view==="garden"?"true":undefined}
+                    data-illustrated={(target.kind==="Container"||target.kind==="Wall")?"true":undefined}
                     className={`layout-object-shape layout-object-${target.kind.toLowerCase()} h-full w-full touch-none overflow-hidden border-2 p-1 text-center text-xs font-bold shadow-sm focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${selected === target.id ? "border-[var(--atelier-deep)] ring-2 ring-[var(--atelier-deep)]" : "border-white/70"}`}
                     style={{
                       backgroundColor: safeColor(target.color,colors[target.kind]),
-                      ...surfaceAppearance(view === "garden" && target.kind === "Path" ? target.groundCover : undefined),
+                      ...surfaceAppearance(target.kind === "Path" ? target.groundCover : undefined),
                       color: colorText(safeColor(target.color,colors[target.kind])),
                       borderRadius:
                         target.kind === "Container" ? "50%" : "10px",
-                      ...((target.kind==="Container"||target.kind==="Wall")&&view==="garden"?{background:"transparent",borderRadius:0,borderColor:"transparent",boxShadow:"none",overflow:"visible"}:{}),
+                      ...((target.kind==="Container"||target.kind==="Wall")?{background:"transparent",borderRadius:0,borderColor:"transparent",boxShadow:"none",overflow:"visible"}:{}),
                     }}
                   >
-                    {target.kind==="Wall"&&view==="garden"&&<span className="layout-wall-art" style={{position:"absolute",left:"50%",top:"50%",width:(target.wallRotation??0)%180!==0?`${target.h/target.w*100}%`:"100%",height:(target.wallRotation??0)%180!==0?`${target.w/target.h*100}%`:"100%",transform:`translate(-50%,-50%) rotate(${[0,90,180,270].includes(target.wallRotation??0)?target.wallRotation??0:0}deg)`,pointerEvents:"none"}}><Image src={wallArt(target.wallStyle).src} alt="" fill sizes="400px" style={{objectFit:"fill"}} draggable={false}/></span>}
-                    {target.kind==="Container"&&view==="garden"&&<span className="layout-container-art" style={{position:"absolute",left:"50%",top:"50%",width:(target.containerRotation??0)%180!==0?`${target.h/target.w/(photoSource?.aspectRatio??1)*100}%`:"100%",height:(target.containerRotation??0)%180!==0?`${target.w/target.h*(photoSource?.aspectRatio??1)*100}%`:"100%",transform:`translate(-50%,-50%) rotate(${[0,90,180,270].includes(target.containerRotation??0)?target.containerRotation??0:0}deg)`,pointerEvents:"none"}}><Image className="layout-container-illustration" src={containerArt(target.containerStyle).src} alt="" fill sizes="(max-width:700px) 130px, 240px" draggable={false}/></span>}
+                    {target.kind==="Wall"&&<span className="layout-wall-art" style={{position:"absolute",left:"50%",top:"50%",width:(target.wallRotation??0)%180!==0?`${target.h/target.w*100}%`:"100%",height:(target.wallRotation??0)%180!==0?`${target.w/target.h*100}%`:"100%",transform:`translate(-50%,-50%) rotate(${[0,90,180,270].includes(target.wallRotation??0)?target.wallRotation??0:0}deg)`,pointerEvents:"none"}}><Image src={wallArt(target.wallStyle).src} alt="" fill sizes="400px" style={{objectFit:"fill"}} draggable={false}/></span>}
+                    {target.kind==="Container"&&<span className="layout-container-art" style={{position:"absolute",left:"50%",top:"50%",width:(target.containerRotation??0)%180!==0?`${target.h/target.w/(photoSource?.aspectRatio??1)*100}%`:"100%",height:(target.containerRotation??0)%180!==0?`${target.w/target.h*(photoSource?.aspectRatio??1)*100}%`:"100%",transform:`translate(-50%,-50%) rotate(${[0,90,180,270].includes(target.containerRotation??0)?target.containerRotation??0:0}deg)`,pointerEvents:"none"}}><Image className="layout-container-illustration" src={containerArt(target.containerStyle).src} alt="" fill sizes="(max-width:700px) 130px, 240px" draggable={false}/></span>}
                   </button>
                   <span aria-hidden="true" className="layout-object-label" style={{top:target.y<8?"100%":0,transform:target.y<8?"translateY(5px)":"translateY(calc(-100% - 5px))",left:target.x>65?"auto":0,right:target.x>65?0:"auto"}}>{target.name}</span>
-                  {view==="garden"&&safeDecorations(target.decorations).map(plant=>{
+                  {safeDecorations(target.decorations).map(plant=>{
                     const art=decorationAppearance(plant);
                     return <button type="button" key={plant.id} aria-label={`Move ${art.name} illustration in ${target.name}`} aria-pressed={selectedPlant===plant.id}
                       onClick={()=>{setSelected(target.id);setSelectedPlant(plant.id);setHoveredAction(null);setShowItemActions(true);}}
@@ -748,7 +763,7 @@ export default function BlankGardenLayout({
                     </>
                   )}
                   {safeDecorations(item.decorations).length>0&&<section className="layout-plant-details" aria-label="Plants in this shape">
-                    <label>Selected plant<select aria-label="Select plant in shape" value={selectedPlant} onChange={event=>{setSelectedPlant(event.target.value);setHoveredAction(null);setShowItemActions(true);setView("garden");}}><option value="">Choose a plant</option>{safeDecorations(item.decorations).map((plant,index)=><option key={plant.id} value={plant.id}>{decorationAppearance(plant).name} · {index+1}</option>)}</select></label>
+                    <label>Selected plant<select aria-label="Select plant in shape" value={selectedPlant} onChange={event=>{setSelectedPlant(event.target.value);setHoveredAction(null);setShowItemActions(true);}}><option value="">Choose a plant</option>{safeDecorations(item.decorations).map((plant,index)=><option key={plant.id} value={plant.id}>{decorationAppearance(plant).name} · {index+1}</option>)}</select></label>
                     {selectedDecoration&&<>
                       {selectedDecoration.plantId==="custom"&&<label>Custom plant name<input key={`${selectedDecoration.id}:${selectedDecoration.customName}`} disabled={!editing} maxLength={80} defaultValue={selectedDecoration.customName??""} onBlur={event=>{const name=event.target.value.trim();if(name)replaceItem({...item,decorations:safeDecorations(item.decorations).map(plant=>plant.id===selectedDecoration.id?{...plant,customName:name}:plant)});else event.target.value=selectedDecoration.customName??"";}} /></label>}
                       <div className="layout-detail-actions"><button type="button" disabled={!editing} onClick={()=>copyPlant(item,selectedDecoration)}>Duplicate plant</button><button type="button" disabled={!editing} onClick={()=>removePlant(item,selectedDecoration)}>Delete plant</button></div>

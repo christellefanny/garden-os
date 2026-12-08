@@ -12,6 +12,9 @@ import { transact } from "@/lib/photo-local";
 import { uploadCloudEntry, type PhotoEntry } from "@/lib/photo-cloud";
 import InteriorHeader from "@/components/InteriorHeader";
 import GardenCollection from "@/components/GardenCollection";
+import {artBed} from "@/lib/illustrated-garden";
+import {explicitSpace,replaySeason,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progression";
+import {nineBedLayout} from "@/lib/garden-layout";
 import { replayFrost } from "@/lib/replay-frost";
 import SpacePortrait from "@/components/SpacePortrait";
 import LegacySpaces from "@/components/LegacySpaces";
@@ -143,10 +146,16 @@ export default function GardenWorkspace({
   const [layoutTemplate,setLayoutTemplate]=useState<string|undefined>();
   const [layoutSpace, setLayoutSpace] = useState<string | undefined>();
   const [layoutBed, setLayoutBed] = useState<string | undefined>();
+  const [mapOrigin,setMapOrigin]=useState<ReplayOrigin|null>(null);
+  const [mapMonth,setMapMonth]=useState<GardenMonth|null>(()=>{
+    if(typeof window==="undefined")return null;
+    const match=new URLSearchParams(window.location.search).get("mapMonth")?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+    return match?{year:Number(match[1]),month:Number(match[2])}:null;
+  });
   const [replayPage,setReplayPage] = useState<ReplayPage|null>(replayFromUrl);
   const [gardenPageId, setGardenPageId] = useState<string | null>(readGardenPageFromUrl);
   const [selectedGardenId, setGardenId] = useState(initialGardens[0]?.id ?? "");
-  const gardenId = gardenPageId ?? (gardens.some((g) => g.id === selectedGardenId) ? selectedGardenId : (gardens[0]?.id ?? ""));
+  const gardenId = gardenPageId ?? (replayPage?.map&&typeof window!=="undefined"?new URLSearchParams(window.location.search).get("garden"):null) ?? (gardens.some((g) => g.id === selectedGardenId) ? selectedGardenId : (gardens[0]?.id ?? ""));
   const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -191,7 +200,7 @@ export default function GardenWorkspace({
     url.searchParams.set("view", pageView(next));
     url.searchParams.delete("garden");
     clearReplayPage(url.searchParams);
-    setReplayPage(null);
+    setReplayPage(null);setMapOrigin(null);setMapMonth(null);
     setGardenPageId(null);
     setEditor(null);
     setAddingFirstPlant(false);
@@ -249,17 +258,36 @@ export default function GardenWorkspace({
   const archivedSpaces = gardenSpaces.filter(
     (s) => summaries.get(s.id)?.details?.archived,
   );
+  const sourceYear=garden?.year??new Date().getFullYear();
+  const mapDate=mapMonth&&((mapMonth.year===sourceYear-1&&mapMonth.month>=10)||mapMonth.year===sourceYear)?mapMonth:{year:sourceYear,month:monthForGarden(sourceYear)};
+  const mapOpen=page==="Garden Layout"&&Boolean(replayPage?.map);
+  const replayYear=replayPage?.year!==undefined&&Math.abs(replayPage.year-sourceYear)<=1?replayPage.year:sourceYear;
   const replayMonth = replayPage?.month ?? monthForGarden(garden?.year ?? new Date().getFullYear());
-  const requestedBed = page==="My Gardens" && gardenPageId && replayPage?.bed
+  const requestedBed = ((page==="My Gardens" && gardenPageId)||mapOpen) && replayPage?.bed
     ? activeSpaces.find(space=>space.id===replayPage.bed)
     : undefined;
   const replayBed = requestedBed && !summaries.get(requestedBed.id)?.error ? requestedBed : undefined;
+  function originalArtwork(spaceId:string){
+    try {
+      const beds=nineBedLayout(JSON.parse(localStorage.getItem(`garden-os-layout-2027-${userId}-${gardenId}`)??"null"));
+      const linked=beds.filter(bed=>explicitSpace(bed,activeSpaces)?.id===spaceId);
+      return linked.length===1?artBed(linked[0].id):undefined;
+    }catch{return undefined;}
+  }
   const modalSpace = activeSpaces.find(space=>space.id===openId);
   const opened = modalSpace ?? replayBed;
-  function writeReplay(bed:string,month:number,replace:boolean) {
+  function writeReplay(bed:string,month:number,replace:boolean,year?:number,origin?:ReplayOrigin) {
     if (!garden) return;
     const url = new URL(window.location.href);
-    url.searchParams.set("view","my-gardens");
+    const isMap=Boolean(origin||replayPage?.map)&&page==="Garden Layout";
+    url.searchParams.set("view",isMap?pageView("Garden Layout"):"my-gardens");
+    if(isMap){
+      const from=origin?.layout??replayPage?.layout;
+      if(from)url.searchParams.set("layoutFrom",from);
+      if(origin)url.searchParams.set("mapMonth",origin.date.year+"-"+String(origin.date.month).padStart(2,"0"));
+    }
+    if(year!==undefined)url.searchParams.set("replayYear",String(year));
+    else if(!replace)url.searchParams.delete("replayYear");
     url.searchParams.set("garden",garden.id);
     url.searchParams.set("replay","1");
     url.searchParams.set("month",String(month));
@@ -268,7 +296,25 @@ export default function GardenWorkspace({
       if (replace) window.history.replaceState(null,"",url);
       else window.history.pushState(null,"",url);
     }
-    setReplayPage({bed,month});
+    setReplayPage({bed,month,...(year!==undefined?{year}:{}),...(isMap?{map:true,layout:origin?.layout??replayPage?.layout}:{})});
+  }
+  function openMapReplay(bed:string,origin:ReplayOrigin){
+    if(!garden||!activeSpaces.some(space=>space.id===bed&&!summaries.get(space.id)?.error))return;
+    setMapOrigin(origin);setOpenId(null);setEditor(null);setPlantSpacing(undefined);setPlannerCrop("");
+    focusGardenSection.current=true;
+    writeReplay(bed,origin.date.month,false,origin.date.year,origin);
+    window.scrollTo({top:0,behavior:"auto"});
+  }
+  function closeMapReplay(){
+    setGardenId(gardenId);
+    const url=new URL(window.location.href);
+    const from=replayPage?.layout;
+    const match=url.searchParams.get("mapMonth")?.match(/^(\d{4})-(\d{2})$/);
+    if(match)setMapMonth({year:Number(match[1]),month:Number(match[2])});
+    clearReplayPage(url.searchParams);
+    if(from)url.searchParams.set("layoutFrom",from);
+    window.history.replaceState(null,"",url);
+    setReplayPage(null);setMapOrigin(null);
   }
   function openReplay(bed:string) {
     if (!garden) return;
@@ -750,7 +796,7 @@ export default function GardenWorkspace({
   return (
     <>
     {page !== "Dashboard" && guestNotice}
-    <main className="seasonal-page min-h-screen text-[var(--foreground)]">
+    <main data-season={replayBed?replaySeason(replayMonth):undefined} className="seasonal-page min-h-screen text-[var(--foreground)]">
       <ConservatoryNavigation
         page={page}
         navigate={navigate}
@@ -857,7 +903,7 @@ export default function GardenWorkspace({
             </section>
           )}
           {!vaultOpen && !calendarOpen && layoutOpen && (
-            <GardenLayout
+            <div hidden={Boolean(replayBed)}><GardenLayout
               key={`${userId}-${gardenId || "planning"}-${layoutVisit}`}
               userId={userId}
               gardenId={gardenId || "planning"}
@@ -866,6 +912,9 @@ export default function GardenWorkspace({
               initialTemplateId={layoutTemplate}
               gardenName={garden?.name ?? "your garden"}
               spaces={activeSpaces}
+              year={garden?.year} frost={replayFrost(userId,growingLocation?.lastSpringFrost)}
+              mapDate={mapDate} onMapDate={setMapMonth} onReplay={openMapReplay}
+              reopenLayout={typeof window!=="undefined"?new URLSearchParams(window.location.search).get("layoutFrom")||undefined:undefined}
               onOpenSpace={(spaceId) => {
                 setPlannerCrop(""); setPlantSpacing(undefined);
                 setOpenId(spaceId);
@@ -873,7 +922,7 @@ export default function GardenWorkspace({
               onCreateSpaces={createLayoutSpaces}
               onCreateLinkedSpaces={beds=>createLayoutSpaces(beds,false,true)}
               onClose={() => navigate("Dashboard")}
-            />
+            /></div>
           )}
           {calendarOpen && (
             <GrowingCalendar
@@ -1215,10 +1264,13 @@ export default function GardenWorkspace({
               fullPage={!modalSpace}
               initialPanel={modalSpace ? "plants" : "replay"}
               replayMonth={modalSpace ? undefined : replayMonth}
-              onReplayMonth={modalSpace ? undefined : month=>writeReplay(opened.id,month,true)}
+              replayYear={modalSpace?undefined:replayYear}
+              crossYear={!modalSpace&&mapOpen}
+              artwork={!modalSpace?(mapOpen?(mapOrigin?.art??(replayPage?.layout==="original"?originalArtwork(opened.id):undefined)):originalArtwork(opened.id)):undefined}
+              onReplayDate={modalSpace ? undefined : date=>writeReplay(opened.id,date.month,true,date.year)}
               onOpenReplay={modalSpace ? ()=>openReplay(opened.id) : undefined}
               focusPage={modalSpace ? undefined : gardenSectionRef}
-              onClose={() => modalSpace ? setOpenId(null) : openGarden(opened.garden_id)}
+              onClose={() => modalSpace ? setOpenId(null) : mapOpen?closeMapReplay():openGarden(opened.garden_id)}
               onRename={(name,updatedAt)=>saveSpaceName(opened.id,name,updatedAt)}
               onEdit={() => {
                 setOpenId(null);

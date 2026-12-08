@@ -1,6 +1,9 @@
 'use client';
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
+import GardenArtworkCrop from '@/components/GardenArtworkCrop';
+import {cropBed,type IllustratedBed} from '@/lib/illustrated-garden';
+import {gardenMonths,monthLabel,type GardenMonth} from '@/lib/garden-progression';
 import LayoutPlantArt from '@/components/LayoutPlantArt';
 import {bedReplayAt,plantHasReplayYear,replayMonths,sampleReplayPlants,replaySeedlingArt,replaySuccession,replayHarvestPlanning,warmingGuide,fallGuide,pansyGuide,northernPlantingGuide,type ReplayRegion,type ReplayPlant} from '@/lib/bed-replay';
 import type {Entry} from '@/lib/garden';
@@ -10,13 +13,15 @@ import type {PlantTiming} from '@/lib/harvest-bloom';
 import styles from './BedReplay.module.css';
 const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
-type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;replayMonth?:number;onReplayMonth?:(month:number)=>void;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
+type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;replayMonth?:number; replayYear?:number; crossYear?:boolean; artwork?:IllustratedBed; onReplayDate?:(date:GardenMonth)=>void;onReplayMonth?:(month:number)=>void;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
 export default function BedReplay(props:Props) {
   const today=new Date();
-  const [selectedYear,setYear]=useState(props.year);
+  const [localYear,setYear]=useState(props.year);
+  const selectedYear=props.replayYear??localYear;
   const [localMonth,setLocalMonth]=useState(props.sample ? 8 : today.getFullYear()!==props.year ? 6 : today.getMonth()+1);
   const month=props.replayMonth ?? localMonth;
-  const setMonth=props.onReplayMonth ?? setLocalMonth;
+  const setMonth=props.onReplayDate?(m:number)=>props.onReplayDate?.({year:selectedYear,month:m}):props.onReplayMonth ?? setLocalMonth;
+  const dates=props.crossYear?gardenMonths(props.year):undefined;
   const yearPicker=useId();
   const selectRef=useRef<HTMLSelectElement>(null);
   const restoreYearFocus=useRef(false);
@@ -28,16 +33,16 @@ export default function BedReplay(props:Props) {
   },[selectedYear]);
   const sameYear=selectedYear===props.year;
   const years=[props.year-1,props.year,props.year+1];
-  return <ReplayYear key={selectedYear} {...props} year={selectedYear}
+  return <ReplayYear key={dates?props.year:selectedYear} {...props} year={selectedYear}
     plants={sameYear ? props.plants : props.plants.filter(plant=>plantHasReplayYear(plant,selectedYear,props.entries))}
-    memory={sameYear ? props.memory : undefined} month={month} setMonth={setMonth} otherYear={!sameYear}
+    memory={sameYear ? props.memory : undefined} dates={dates} month={month} setMonth={setMonth} otherYear={!sameYear}
     controls={<label className={styles.year} htmlFor={yearPicker}>Replay year
-      <select id={yearPicker} ref={selectRef} value={selectedYear} onChange={event=>{restoreYearFocus.current=true;setYear(Number(event.target.value));}}>
-        {years.map(year=><option key={year} value={year}>{year}</option>)}
+      <select id={yearPicker} ref={selectRef} value={selectedYear} onChange={event=>{restoreYearFocus.current=true;const y=Number(event.target.value);const m=dates&&y===props.year-1?Math.max(10,month):month;if(props.onReplayDate)props.onReplayDate({year:y,month:m});else setYear(y);}}>
+        {(dates?years.slice(0,2):years).map(year=><option key={year} value={year}>{year}</option>)}
       </select></label>}/>;
 }
-type YearProps=Props & {month:number;setMonth:(month:number)=>void;otherYear:boolean;controls:ReactNode};
-function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,onEditSavedDates,memory,month,setMonth,otherYear,controls}:YearProps) {
+type YearProps=Props & {month:number;setMonth:(month:number)=>void;otherYear:boolean;controls:ReactNode;dates?:GardenMonth[]};
+function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,onEditSavedDates,memory,month,setMonth,otherYear,controls,artwork,dates,onReplayDate}:YearProps) {
   const name=useId(),slider=useId();
   const [sowDates,setSowDates]=useState<Record<string,string>>({});
   const [edits,setEdits]=useState<Record<string,{start?:string;end?:string}>>({});
@@ -53,13 +58,17 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
   const planningFor=(result:ReturnType<typeof bedReplayAt>)=>replayHarvestPlanning(result,year,month);
   const gaps=state.filter(({result})=>result.label==='Open spot').length;
   const monthName=replayMonths[month-1];
-  const canvas = <div className={styles.canvas} aria-hidden="true">
+  const compact=new Set(plants.map(p=>p.name.trim().toLowerCase())).size===1;
+  const representative=artwork&&compact&&state.length&&state.every(({p,result})=>cropBed(p.name,artwork)===artwork&&result.art==='mature'&&!['young','cool','waiting','finished'].includes(result.stage));
+  const canvas = representative&&artwork
+    ? <GardenArtworkCrop bed={artwork} className={styles.sharedArtwork}/>
+    : <div className={styles.canvas} aria-hidden="true">
     {state.slice(0,12).map(({p,result}) => {
       const open = result.label === 'Open spot';
       const seed = result.timing && replaySeedlingArt[result.timing.id];
       const young = result.art==='seedling' || result.stage==='waiting' || result.stage==='cool';
       return <div key={p.id} className={styles.canvasCrop} data-open={open} data-quiet={young}>
-        {!open && <div className={styles.canvasArt}>
+        {!open && result.art!=='hidden' && <div className={styles.canvasArt}>
           {[0,1,2].slice(0,Math.min(p.quantity,3)).map(copy=><span key={copy}>
             {young && seed ?
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -74,7 +83,7 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
     {!state.length && <p>No plant groups to show for this year.</p>}
     {state.length>12 && <p>More plant groups in the list below.</p>}
   </div>;
-  return <section className={styles.replay} aria-labelledby={name}>
+  return <section className={styles.replay} data-compact={compact} aria-labelledby={name}>
     <header className={styles.head}>
       <div className={styles.title}><p className={styles.kicker}>SEASON-TO-SEASON MEMORY</p><h3 id={name}>Bed replay</h3>
         <p>{bed} · {sample ? 'Sample garden' : 'Read-only planning view'}</p>
@@ -82,8 +91,11 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
       {controls}
       <div className={styles.scrub}>
         <label htmlFor={slider}><b>{monthName} {year}</b><span>{frost ? `Spring frost reference: ${day(year+'-'+frost)}` : 'No spring frost estimate set'}{fallFrost ? ` · Fall frost reference: ${day(year+'-'+fallFrost)}` : ''}</span></label>
-        <input id={slider} type="range" min="1" max="12" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>
-        <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=><button key={label} type="button" aria-label={label} aria-pressed={month===i+1} onClick={()=>setMonth(i+1)}>{label.slice(0,3)}</button>)}</div>
+        {dates&&onReplayDate?<input id={slider} type="range" min={0} max={dates.length-1} step={1}
+          value={Math.max(0,dates.findIndex(d=>d.year===year&&d.month===month))}
+          aria-label="Replay month" aria-valuetext={monthLabel({year,month})} onChange={e=>onReplayDate(dates[Number(e.target.value)])}/>:
+        <input id={slider} type="range" min="1" max="12" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>}
+        <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=>dates&&year===dates[0].year&&i<9?null:<button key={label} type="button" aria-label={label} aria-pressed={month===i+1} onClick={()=>setMonth(i+1)}>{label.slice(0,3)}</button>)}</div>
       </div>
     </header>
     {otherYear && <p className={styles.source}>Viewing another year doesn’t change your saved bed. Photo pins and drafts stay in the garden’s original year.</p>}

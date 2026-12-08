@@ -6,6 +6,7 @@ import type {Plant,Space} from '@/lib/garden';
 import {transact} from '@/lib/photo-local';
 import {photoRequest,type PhotoEntry} from '@/lib/photo-cloud';
 import {supabase} from '@/lib/supabase';
+import {cropFamily} from "@/lib/garden-rotation";
 import type {BedDraft,DraftRecord} from '@/lib/bed-draft';
 import {blueprintRows,carryForward,coordinate,eligibleMemoryEntries,outcomes,photoFingerprint,type MemoryPhoto,type Outcome,type SeasonPin} from '@/lib/season-memory';
 import {replayMonths} from '@/lib/bed-replay';
@@ -327,9 +328,9 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
    </form>
   </>:<>
    <p><b>{year+1} blueprint · {bed}</b></p>
-   <p>Plants marked Thrived start selected. Review the cautions before carrying plants forward. Photos, old planting dates, and garden logs are not copied.</p>
+   <p>Review what thrived and what struggled before carrying plants forward. For next year, choose a different crop family where possible. Photos, old planting dates, and garden logs are not copied.</p>
    <div className={styles.rows}>{rows.map(({plant,tags,caution,winner})=><div key={plant.id} className={styles.row}>
-    <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
+    <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{winner&&cropFamily(plant)&&<p>Thrived here · consider a bed that did not grow the {cropFamily(plant).toLowerCase()} family.</p>}{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
     <label><span className={styles.sr}>Decision for {label(plant)}</span><select value={choices[plant.id]??(winner?'keep':'')} onChange={e=>e.target.value?changeChoice(plant.id,e.target.value):skip(plant.id)}><option value="">Leave out</option><option value="keep">Keep in this bed</option><option value="move">Move</option></select></label>
    </div>)}</div>
    <button className={styles.primary} type="button" onClick={createDraft}>Build {year+1} draft</button>
