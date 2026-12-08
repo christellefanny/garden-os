@@ -42,6 +42,16 @@ const crops: PlantTiming[] = [
   crop('tomato', 'Slicing tomato', '65–85 days', transplant, 'tomato', mn, ['tomato','tomatoes','slicer tomato']),
   crop('cherry-tomato', 'Cherry tomato', '50–70 days', transplant, 'tomato', mn, ['tomato cherry','cherry tomatoes']),
   crop('bell-pepper', 'Sweet bell pepper', '50–70 days', transplant, 'bell-pepper', mn, ['bell pepper','green bell pepper','sweet pepper']),
+  crop('habanero-pepper', 'Habanero pepper', '80–100 days', transplant, 'habanero-pepper',
+    {title:"Johnny’s Selected Seeds · Habanero harvest timing",url:'https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/habanero-organic-habanero-pepper-seed-598G.53.html'},
+    ['habanero','hot pepper habanero','habanero hot pepper']),
+  {...crop('serrano-pepper', 'Serrano pepper', '62–82 days', transplant, 'serrano-pepper',
+    {title:"Johnny’s Selected Seeds · Santo Domingo Serrano reference",url:'https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/santo-domingo-f1-serrano-pepper-seed-4337.html'},
+    ['serrano','hot pepper serrano','serrano hot pepper','santo domingo serrano']),
+    details:'Reference range for green to red Santo Domingo serranos. Timing varies by cultivar and conditions.'},
+  crop('okra-clemson-spineless', 'Clemson Spineless okra', 'About 55 days', sow, 'okra',
+    {title:'University of Arkansas Extension · Okra variety trial',url:'https://www.uaex.uada.edu/farm-ranch/crops-commercial-horticulture/horticulture/ar-fruit-veg-nut-update-blog/posts/okra_demo_2025.aspx'},
+    ['okra clemson spineless','clemson spineless']),
   crop('garlic', 'Garlic', 'Next summer', 'From planting cloves in fall', 'garlic', il, ['hardneck garlic','music garlic']),
   crop('cucumber', 'Slicing cucumber', '40–60 days', transplant, 'cucumber', mn, ['cucumber','cucumbers']),
   crop('broccoli','Broccoli','55–65 days',transplant),
@@ -162,7 +172,7 @@ const bothMethods = new Set([
 const indoorStarts = new Set([
   'amish-paste', 'roma', 'tomato', 'cherry-tomato', 'pepper', 'bell-pepper', 'tomatillo',
   'broccoli', 'cabbage', 'cauliflower', 'collards', 'eggplant', 'kale', 'onion',
-  'catalog-habanero-pepper', 'catalog-scotch-bonnet-pepper', 'catalog-serrano-pepper',
+  'habanero-pepper', 'catalog-scotch-bonnet-pepper', 'serrano-pepper',
   'dahlias', 'lisianthus', 'statice', 'chantilly-snapdragons', 'pansies', 'garden-party-blend',
 ]);
 const directStarts = new Set(['miss-jekyll', 'catalog-corn', 'catalog-spinach', 'catalog-swiss-chard', 'catalog-okra']);

@@ -105,11 +105,11 @@ export function bedReplayAt(plant:ReplayPlant, year:number, month:number, frost?
   if(end && end<=lastDay) { art=window && mid>=window.from ? 'mature' : 'hidden'; return stage('finished','Finishing this month','Open spot after the preview’s finish date.'); }
   if(plant.status==='Finished' && !end) return stage('unknown','Finished · date unknown','Set a preview finish date to place the gap on the timeline.');
   const spring=timelineFrost(year,frost);
-  if (((timing && warmCrops.has(timing.id)) || /\b(?:pepper|okra|tomato)s?\b/i.test(plant.name)) && plant.status==='Planned' && (month===4||month===5) && spring
+  if (((timing && warmCrops.has(timing.id)) || /\b(?:pepper|okra|tomato)s?\b/i.test(plant.name)) && plant.status==='Planned' && (month===4||month===5) && (spring||window?.from)
       && (!plant.planted || validDate(plant.planted,year) || validDate(dates?.start,year))) {
-    const target=window?.from ?? dateKey(new Date(+spring+14*86400000));
-    if (mid<target) return stage('cool','Waiting for warm soil',
-      `Check soil warmth and overnight lows before planting.${target>dateKey(spring) ? ' Outdoor target: '+displayDate(target)+' (estimate).' : ''}`);
+    const target=window?.from ?? (spring?dateKey(new Date(+spring+14*86400000)):undefined);
+    if (target && mid<target) return stage('cool','Waiting for warm soil',
+      `Check soil warmth and overnight lows before planting.${(!spring||target>dateKey(spring)) ? ' Outdoor target: '+displayDate(target)+' (estimate).' : ''}`);
   }
   if(!window) return stage('unknown','Timing not available','Add a preview planting date or check the seed packet.');
   if(timing?.id==='garlic' && window.from.slice(0,4)!==String(year) && month<=5) { art=month<=2?'hidden':'mature'; return stage('growing','Overwintered garlic',window.basis); }

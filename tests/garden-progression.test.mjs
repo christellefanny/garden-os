@@ -35,7 +35,11 @@ test('explicit identity does not guess names or resolve ambiguous imports',()=>{
 test('warmth for warm-season beds and logged versus estimated harvest stay distinct',()=>{
  const may={year:2027,month:5},aug={year:2027,month:8};
  for(const name of ['Bell Pepper','Hot Pepper','Okra']){
-  assert.equal(mapCue(space('bed','Test',[plant(name,'p',{planted:'2027-06-05'})]),2027,may,'05-15').label,'Waiting for warm soil');
+  assert.equal(mapCue(space('bed','Test',[plant(name,'p',{planted:'2027-06-05'})]),2027,may).label,'Waiting for warm soil');
+ }
+ const varieties=[['Hot Pepper','Habanero'],['Hot Pepper','Serrano'],['Okra','Clemson Spineless']];
+ for(const [name,variety] of varieties){
+  assert.equal(mapCue(space('bed','Test',[plant(name,'p',{variety,planted:'2027-06-10'})]),2027,aug).label,'First harvest expected');
  }
  const growing=plant('Tomato','tomato',{status:'Growing',planted:'2027-06-03'}),log={id:'h',date:'2027-08-01',text:'Picked',kind:'Harvest',plantId:'tomato'};
  assert.equal(mapCue(space('bed','Test',[growing],{entries:[log]}),2027,aug).label,'Harvest logged');
