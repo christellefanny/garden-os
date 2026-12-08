@@ -1,20 +1,21 @@
 'use client';
 
 import Link from "next/link";
-import {useEffect,useId,useState,type FormEvent} from 'react';
+import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import type {Plant,Space} from '@/lib/garden';
 import {transact} from '@/lib/photo-local';
 import {photoRequest,type PhotoEntry} from '@/lib/photo-cloud';
 import {supabase} from '@/lib/supabase';
 import type {BedDraft,DraftRecord} from '@/lib/bed-draft';
 import {blueprintRows,carryForward,coordinate,eligibleMemoryEntries,outcomes,photoFingerprint,type MemoryPhoto,type Outcome,type SeasonPin} from '@/lib/season-memory';
+import {replayMonths} from '@/lib/bed-replay';
 import styles from './SeasonMemory.module.css';
 
 type Context={owner:string;garden:string;space:string};
 type Props={bed:string;year:number;plants:readonly Plant[];pins:readonly SeasonPin[];
  onPins:(pins:SeasonPin[])=>Promise<boolean>;context?:Context;example?:readonly MemoryPhoto[];
  draftGardens?:{id:string;name:string}[];onCreateDraftBed?:(draft:BedDraft,id:string,name:string)=>Promise<boolean>;
- month?:number;dimensions?:Pick<Space,'length_feet'|'width_feet'|'diameter_inches'>;busy?:boolean};
+ month?:number;canvas?:ReactNode;dimensions?:Pick<Space,'length_feet'|'width_feet'|'diameter_inches'>;busy?:boolean};
 type DraftPlants=ReturnType<typeof carryForward>;
 const sampleKey=(year:number)=>`garden-atelier-season-memory-sample-${year}-v1`;
 const label=(p:Pick<Plant,"name"|"variety">)=>[p.name,p.variety].filter(Boolean).join(' · ');
@@ -80,14 +81,17 @@ function useMemoryJournal(context:Context|undefined,year:number,example:readonly
  return {photos:example ?? local,status,refresh:()=>reload(v=>v+1)};
 }
 
-export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,example,dimensions,busy=false,draftGardens=[],onCreateDraftBed}:Props){
+export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,context,example,dimensions,busy=false,draftGardens=[],onCreateDraftBed}:Props){
  const panelId=useId();
+ const photoSelect=useRef<HTMLSelectElement>(null);
+ const pinPreview=useRef<HTMLElement>(null);
  const [view,setView]=useState<'pins'|'blueprint'>('pins');
  const [photoId,setPhotoId]=useState('');
  const [plantId,setPlantId]=useState('');
  const [outcome,setOutcome]=useState<Outcome>('Thrived');
  const [position,setPosition]=useState({x:.5,y:.5});
  const [selected,setSelected]=useState<string>();
+ const [galleryPhoto,setGalleryPhoto]=useState<string>();
  const [pinEdit,setPinEdit]=useState<Pick<SeasonPin,'id'|'outcome'|'x'|'y'>>();
  const [all,setAll]=useState(false);
  const [saving,setSaving]=useState(false);
@@ -111,6 +115,13 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
  const editing=pinEdit && pinEdit.id===observed?.id ? pinEdit : undefined;
  const visible=pins.filter(p=>all || !month || Number(p.date.slice(5,7))===month);
  const rows=blueprintRows(plants,pins);
+ const monthName=month ? replayMonths[month-1] : '';
+ const gallery=photos.filter(photo=>all||!month||Number(photo.date.slice(5,7))===month);
+ const openedPhoto=gallery.find(photo=>photo.id===galleryPhoto);
+ function choosePhoto(photo?:MemoryPhoto) {
+  if(photo) setPhotoId(photo.id);
+  photoSelect.current?.focus();
+ }
  const width=dimensions?.length_feet,depth=dimensions?.width_feet;
  const ratio=width&&depth ? Math.max(1,Math.min(3,width/depth)) : dimensions?.diameter_inches ? 1 : 2;
  function changeChoice(id:string,value:string){
@@ -135,7 +146,7 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
   event.preventDefault();
   if(!picked||saving||busy||pins.length>=100)return;
   const next:SeasonPin={id:crypto.randomUUID(),photo:picked.id,date:picked.date,plantId:plants.some(p=>p.id===plantId)?plantId:'',outcome,...position};
-  if(await update([...pins,next],'Photo pin saved.')){setSelected(next.id);setAll(true);setPhotoId('');}
+  if(await update([...pins,next],'Photo pin saved.')){setSelected(next.id);setGalleryPhoto(undefined);setAll(true);setPhotoId('');}
  }
  function createDraft(){
   const used:Record<string,'keep'|'move'>={};
@@ -226,16 +237,19 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
  function skip(id:string){
   setChoices(prev=>({...prev,[id]:''}));
  }
- return <section className={styles.memory} aria-labelledby={panelId}>
+ return <section className={styles.memory} data-visual={!!canvas} aria-labelledby={panelId}>
   <div className={styles.head}><div><p>SEASON-TO-SEASON MEMORY</p><h3 id={panelId}>What happened here?</h3></div><span>{example?'Sample images':'Private to this garden'}</span></div>
   <div className={styles.tabs} role="group" aria-label="Season memory views">
    <button type="button" aria-pressed={view==='pins'} onClick={()=>{setView('pins');setMessage('');}}>Photo pins</button>
    <button type="button" aria-pressed={view==='blueprint'} onClick={openBlueprint}>Next year’s blueprint</button>
   </div>
   {view==='pins'?<>
-   <p>Pin a dated photo where it happened. Attach it to a plant to use the outcome in next year’s blueprint.</p>
-   <p className={styles.mapLabel}>Bed photo map</p>
-   <div className={styles.map} style={{aspectRatio:ratio,borderRadius:dimensions?.diameter_inches ? '50%' : undefined}} aria-label={'Photo map for '+bed}>
+   <div className={styles.story}>
+   <div className={styles.canvasColumn}>
+   <p className={styles.mapLabel}>{canvas ? 'Layout & bloom state' : 'Bed photo map'}</p>
+   {canvas && <p className={styles.mapSubtitle}>Plant illustrations show estimated stages, not measured positions.</p>}
+   <div className={styles.map} style={{aspectRatio:canvas ? undefined : ratio,borderRadius:dimensions?.diameter_inches && !canvas ? '50%' : undefined}} aria-label={'Photo map for '+bed}>
+    {canvas}
     <button className={styles.placement} disabled={(!picked&&!editing)||saving||busy} type="button" aria-label={editing ? 'Move selected pin to center' : 'Set photo placement at center'} onClick={e=>{
      const box=e.currentTarget.getBoundingClientRect();
      const next=e.detail===0?{x:.5,y:.5}:{x:coordinate((e.clientX-box.left)/box.width),y:coordinate((e.clientY-box.top)/box.height)};
@@ -244,7 +258,7 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
     {(picked||editing)&&<span aria-hidden="true" className={styles.target} style={{left:(editing||position).x*100+'%',top:(editing||position).y*100+'%'}}>+</span>}
     {visible.map(p=>{
      const photo=photos.find(f=>f.id===p.photo);
-     return <button type="button" key={p.id} className={styles.pin} style={{left:Math.max(5,Math.min(95,p.x*100))+'%',top:Math.max(10,Math.min(90,p.y*100))+'%'}} aria-label={'Open photo pin: '+(photo?.name||'Missing photo')+' · '+p.outcome} onClick={()=>{setSelected(p.id);setPinEdit(undefined);}}>
+     return <button type="button" key={p.id} className={styles.pin} style={{left:Math.max(5,Math.min(95,p.x*100))+'%',top:Math.max(10,Math.min(90,p.y*100))+'%'}} aria-label={'Open photo pin: '+(photo?.name||'Missing photo')+' · '+p.outcome} onClick={()=>{setSelected(p.id);setPinEdit(undefined);setGalleryPhoto(undefined);if(window.matchMedia("(max-width: 874px)").matches)requestAnimationFrame(()=>pinPreview.current?.scrollIntoView({block:"nearest"}));}}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {photo?<img src={photo.src} alt=""/>:<span>!</span>}
      </button>;
@@ -252,7 +266,37 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
    </div>
    {month&&<label className={styles.inline}><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/> Show all months’ pins</label>}
    {!visible.length&&<p>No pinned photos {all||!month?'yet':'this month'}.</p>}
-   {observed && <article className={styles.preview} aria-label="Pinned photo preview">
+   </div>
+   <aside className={styles.photoSide} aria-label="Photo memories">
+    <div className={styles.photoHead}>
+      <div>
+        <h4>{all || !monthName ? 'Photo memories' : monthName+' in the garden'}</h4>
+        <p>{gallery.length} {gallery.length===1 ? 'photo' : 'photos'}</p>
+      </div>
+      <button type="button" className={styles.primary} onClick={()=>choosePhoto()}>+ Pin a journal photo</button>
+    </div>
+    {gallery.length ? <div className={styles.photoGrid}>
+      {gallery.map(photo=>{
+        const match=visible.find(pin=>pin.photo===photo.id);
+        return <button type="button" key={photo.id} className={styles.photoCard}
+          aria-pressed={photo.id===(observed?.photo||galleryPhoto)}
+          onClick={()=>{setPinEdit(undefined);setSelected(match?.id);setGalleryPhoto(match?undefined:photo.id);}}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.src} alt="" loading="lazy" />
+          <strong>{photo.name}</strong>
+          <span data-outcome={match?.outcome}>{match?.outcome || photo.date}</span>
+        </button>;
+      })}
+    </div> : <p className={styles.noPhotos}>No photos for this month. Choose another month or open Photo Journal to add one.</p>}
+    {openedPhoto && <article className={styles.preview} aria-label="Journal photo preview">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={openedPhoto.src} alt={openedPhoto.name}/>
+      <div><strong>{openedPhoto.name}</strong><p>{openedPhoto.date}</p>
+        <button type="button" onClick={()=>choosePhoto(openedPhoto)}>Pin this photo</button>
+        <button type="button" onClick={()=>setGalleryPhoto(undefined)}>Close photo</button>
+      </div>
+    </article>}
+   {observed && <article ref={pinPreview} className={styles.preview} aria-label="Pinned photo preview">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {observedPhoto?<img src={observedPhoto.src} alt={observedPhoto.name}/>:<p>Photo unavailable. It may have been deleted or not synced here.</p>}
     <div><strong>{observedPhoto?.name||'Missing photo'}</strong><p>{observed.date} · {observed.outcome}</p>
@@ -267,8 +311,10 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,context,
     <button type="button" onClick={()=>{setPinEdit(undefined);setSelected(undefined);}}>Close photo</button>
     <button type="button" disabled={busy||saving} onClick={async()=>{if(await update(pins.filter(p=>p.id!==observed.id),'Pin removed. The journal photo was not deleted.'))setSelected(undefined);}}>Remove pin</button></div>
    </article>}
+   </aside>
+   </div>
    <form className={styles.form} onSubmit={pin}>
-    <label>Photo Journal photo<select value={photoId} onChange={e=>setPhotoId(e.target.value)} required><option value="">Choose a photo</option>{photos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.date}</option>)}</select></label>
+    <label>Photo Journal photo<select ref={photoSelect} value={photoId} onChange={e=>setPhotoId(e.target.value)} required><option value="">Choose a photo</option>{photos.map(p=><option key={p.id} value={p.id}>{p.name} · {p.date}</option>)}</select></label>
     {!example && <button type="button" onClick={refresh}>Refresh journal photos on this device</button>}
     {status&&<p>{status}</p>}
     {!photos.length&&!status&&<p>No photos for this bed’s season yet. Open Photo Journal to add pictures, or <Link href="/season-replay-preview" className={styles.sampleLink}>try the sample Bed Replay</Link>.</p>}

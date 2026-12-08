@@ -13,6 +13,15 @@ export const initialLayout:Bed[]=[
 {id:"hot-peppers-bottom",name:"Hot Peppers",emoji:"🌶️",x:70,y:79,w:28,h:16,color:"#447e3b",notes:"Second hot pepper bed."},
 ];
 
+// Only changes the original artwork cannot depict should invalidate its live use.
+export function differsFromGardenArtwork(beds:readonly Bed[]):boolean {
+ const fields=['name','emoji','x','y','w','h','color'] as const;
+ return beds.length!==initialLayout.length || beds.some((bed,index)=>{
+  const original=initialLayout[index];
+  return !original || bed.id!==original.id || fields.some(field=>bed[field]!==original[field]);
+ });
+}
+
 export function layoutSpaceDrafts(beds: Bed[], existing: Space[], excludePeppers = true) {
  const used = new Set<string>();
  const nonPepper = beds.filter(b => !excludePeppers || !/pepper/i.test(`${b.id} ${b.name}`));

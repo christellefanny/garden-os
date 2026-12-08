@@ -5,18 +5,33 @@ import {readDetails, type Space, type Plant} from "@/lib/garden";
 import BlankGardenLayout, {loadCustomLayouts} from "@/components/BlankGardenLayout";
 import InteriorHeader from "@/components/InteriorHeader";
 import Dialog from "@/components/ui/Dialog";
-import {initialLayout, nineBedLayout, linkedLayoutSpaces, type Bed} from "@/lib/garden-layout";
+import {initialLayout, nineBedLayout, linkedLayoutSpaces, differsFromGardenArtwork, type Bed} from "@/lib/garden-layout";
+import styles from "./LegacyGardenArtwork.module.css";
+
+// Reuse the original Garden View's own textures. Each crop excludes the picture's
+// baked-in labels; names and all bed geometry are drawn from the saved layout.
+const originalGardenArt="/Garden%20Artwork.webp";
+const photoCrops: Record<string, readonly string[]> = {
+ flowers:["146 45 277 87","576 41 302 89"],
+ herbs:["45 155 103 205","38 427 104 246"],
+ garlic:["217 162 158 137"],
+ "green-peppers":["446 174 176 125"],
+ okra:["692 162 171 136"],
+ "tomatoes-left":["213 408 165 117"],
+ "tomatoes-middle":["452 404 174 117"],
+ "hot-peppers-right":["701 416 172 108"],
+ "hot-peppers-bottom":["449 688 130 89","817 687 93 89"],
+};
+function ArtworkCrop({crop}:{crop:string}) {
+ return <svg viewBox={crop} preserveAspectRatio="xMidYMid slice" aria-hidden="true" className={styles.artworkCrop}>
+   <image href={originalGardenArt} width="990" height="841"/>
+ </svg>;
+}
 function GardenBedArt({bed}:{bed:Bed}){
- const flowers=bed.id==="flowers", herbs=bed.id==="herbs", garlic=bed.id==="garlic";
- const count=flowers?38:herbs?30:bed.id==="okra"?18:24;
- const palette=flowers?["#e89db4","#f6c2c9","#dc6e96","#fff1d7"]:["#3b8045","#75ad55","#a2c478","#295d36"];
- return <svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
- <defs><pattern id={`soil-${bed.id}`} width="17" height="17" patternUnits="userSpaceOnUse"><rect width="17" height="17" fill="#46382a"/><circle cx="4" cy="5" r="1.5" fill="#67503a"/><circle cx="12" cy="13" r="1" fill="#776044"/></pattern><radialGradient id={`leaf-${bed.id}`}><stop stopColor="#a5ce7e"/><stop offset="1" stopColor="#326d39"/></radialGradient></defs>
- <rect width="200" height="160" fill={`url(#soil-${bed.id})`}/>
- {Array.from({length:count},(_,i)=>{const x=12+(i%7)*29+((i*7)%9),y=12+Math.floor(i/7)*(flowers?27:35)+((i*11)%13),s=flowers?0.72:herbs?0.85:garlic?0.65:1.05;return <g key={i} transform={`translate(${x} ${y}) scale(${s}) rotate(${(i*37)%70-35})`}>
- <path d="M0 14V-13" stroke="#4a7939" strokeWidth="2.8"/><ellipse cx="-9" cy="-6" rx="11" ry="6" fill={`url(#leaf-${bed.id})`} transform="rotate(30 -9 -6)"/><ellipse cx="9" cy="-8" rx="11" ry="6" fill={palette[i%palette.length]} transform="rotate(-30 9 -8)"/><ellipse cx="0" cy="-15" rx="6" ry="12" fill="#699e4d"/>
- {flowers?<g><circle r="7.5" cy="-10" fill={palette[i%4]}/><circle cx="-6" cy="-13" r="5" fill={palette[i%4]}/><circle cx="6" cy="-13" r="5" fill={palette[i%4]}/><circle cx="0" cy="-10" r="3" fill="#e9bc55"/></g>:bed.id.includes("tomatoes")?<circle cx="7" cy="3" r="5" fill="#c74831"/>:bed.id.includes("peppers")?<ellipse cx="7" cy="5" rx="4" ry="7" fill={bed.id==="green-peppers"?"#71a643":"#c95635"}/>:null}
- </g>})}</svg>;
+ const crops=photoCrops[bed.id]??photoCrops.herbs;
+ return <span className={`${styles.bedArtwork} ${bed.id==="herbs"?styles.verticalArtwork:""}`} aria-hidden="true">
+   {crops.map(crop=><ArtworkCrop crop={crop} key={crop}/>)}
+ </span>;
 }
 export default function LegacyGardenLayout({userId,gardenId,gardenName,initialBedId,spaces,onOpenSpace,onClose,onCreateSpaces,onNewLayout}:{userId:string;gardenId:string;gardenName:string;initialBedId?:string;spaces:Space[];onOpenSpace:(spaceId:string)=>void;onClose:()=>void;onNewLayout?:()=>void;onCreateSpaces:(beds:Bed[],excludePeppers?:boolean)=>Promise<number|null>}){
  const customKey=`garden-os-custom-layouts-v1-${userId}-${gardenId}`;
@@ -35,6 +50,10 @@ export default function LegacyGardenLayout({userId,gardenId,gardenName,initialBe
  const [beds,setBeds]=useState<Bed[]>(()=>{if(typeof window==="undefined")return initialLayout;try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");return nineBedLayout(saved);}catch{return initialLayout;}});
  const [photoReady,setPhotoReady]=useState(false); const [selected,setSelected]=useState(initialBedId||"garlic"); const [editing,setEditing]=useState(false); const [notice,setNotice]=useState(""); const [view,setView]=useState<"garden"|"plan">("garden");
  const [importOpen,setImportOpen]=useState(false), [importing,setImporting]=useState(false), [importMessage,setImportMessage]=useState("");
+ const changedArtwork=differsFromGardenArtwork(beds);
+ const useOriginalArtwork=view==="garden"&&!editing&&!changedArtwork;
+ const hasPhoto=useOriginalArtwork&&photoReady;
+ const liveGarden=view==="garden"&&!hasPhoto;
  const importBeds=beds.filter(b=>!/pepper/i.test(`${b.id} ${b.name}`));
  async function createSpaces(){setImporting(true);setImportMessage("");try{const count=await onCreateSpaces(importBeds);setImportMessage(count===null?"Could not save the spaces. Check your connection and try again.":count===0?"These spaces are already in your garden. No duplicates added.":`${count} growing spaces saved to ${gardenName}.`);}catch{setImportMessage("Could not save the spaces. Try again.");}finally{setImporting(false);}}
  const active=beds.find(b=>b.id===selected);
@@ -44,7 +63,14 @@ export default function LegacyGardenLayout({userId,gardenId,gardenName,initialBe
  if(linkedSpace){try{linkedPlants=readDetails(linkedSpace.notes).plants;}catch(error){recordError=error instanceof Error?error.message:"Could not read plants.";}}
 
  function update(next:Bed[]){setBeds(next);try{localStorage.setItem(storageKey,JSON.stringify(next));setNotice("Layout saved. Check cloud synchronization in Settings.");}catch{setNotice("Storage unavailable; layout is only saved for this visit.");}}
- function change(field:keyof Bed,value:string){if(!active)return;update(beds.map(b=>b.id===active.id?{...b,[field]:["x","y","w","h"].includes(field)?Number(value):value}:b));}
+ function change(field:keyof Bed,value:string){
+  if(!active)return;
+  update(beds.map(b=>b.id===active.id?{
+   ...b,
+   ...(field==="name" && linkedSpace ? {spaceId:linkedSpace.id} : {}),
+   [field]:["x","y","w","h"].includes(field)?Number(value):value
+  }:b));
+ }
  return <><div className="interior-page layout-page"><InteriorHeader title="Garden Layout" eyebrow="See the whole garden" description="Your saved plans, connected beds, and the plants that belong in each space."/>
  {renaming&&<Dialog title="Rename layout" onClose={()=>setRenaming(false)}><form onSubmit={event=>{event.preventDefault();renameLayout();}}><label className="block text-sm font-bold">Layout name<input required maxLength={100} value={renameName} onChange={event=>setRenameName(event.target.value)} className="seasonal-input mt-2 w-full rounded-xl border p-3"/></label>{renameError&&<p role="alert" className="mt-3 text-sm">{renameError}</p>}<button type="submit" className="seasonal-button mt-5 min-h-11 rounded-xl px-4 py-3 font-bold text-white">Save name</button></form></Dialog>}
  <div className="layout-collection">
@@ -63,13 +89,33 @@ export default function LegacyGardenLayout({userId,gardenId,gardenName,initialBe
  <div className="layout-map-workspace">
  <nav aria-label="Select a garden bed" className="layout-bed-tabs">{beds.map(b=><button key={b.id} aria-pressed={selected===b.id} onClick={()=>setSelected(b.id)}>{b.name}</button>)}</nav>
  <div className="layout-map-panel">
- <div className="relative aspect-[990/841] w-full overflow-hidden" style={{background:view==="garden"?"repeating-linear-gradient(27deg,#a88c64 0px,#a88c64 3px,#c1a47c 4px,#a98b64 12px)":"linear-gradient(135deg,#d7e5c7,#b6c9a4)"}}>
- {view==="garden"&&<Image fill sizes="(max-width: 1279px) 90vw, 55vw" src="/Garden%20Artwork.webp" alt="Photorealistic overhead view of the 2027 garden, with flower and herb borders, garlic, green peppers, okra, tomatoes and hot peppers" className="absolute inset-0 h-full w-full object-fill" onLoad={()=>setPhotoReady(true)} onError={()=>setPhotoReady(false)}/>}
- {beds.map(b=><button type="button" key={b.id} onClick={()=>setSelected(b.id)} aria-label={`Select ${b.name}`} className={`group absolute overflow-hidden text-center transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-200 ${view==="garden"?"border-2 border-transparent bg-transparent hover:border-amber-200/80": "border-[7px] shadow-[3px_7px_14px_#2d211b80]"} ${selected===b.id?"ring-4 ring-[#f7df9b] ring-offset-2 ring-offset-[#8b7758]":""}`} style={{left:`${b.x}%`,top:`${b.y}%`,width:`${b.w}%`,height:`${b.h}%`,borderColor:view==="garden"?"transparent":"#6b8962",borderRadius:b.id==="flowers"?"55px":b.id==="herbs"?"40px":b.id.includes("bottom")?"32px":"12px",background:view==="garden"?"transparent":"#486f3b",boxShadow:view==="garden"?"none":"inset 0 0 0 3px #c39a66, 3px 7px 14px #2d211b80"}}>
- {view==="garden"?(photoReady?null:<GardenBedArt bed={b}/>):<div className="absolute inset-0" style={{background:`repeating-linear-gradient(45deg,${b.color},${b.color} 14px,#ffffff22 15px,#ffffff22 16px)`}}/>}
- {(view==="plan"||!photoReady)&&<span className="absolute bottom-1 left-1/2 max-w-[95%] -translate-x-1/2 rounded-lg bg-[#fff8e9ef] px-2 py-1 text-[clamp(9px,1.2vw,13px)] font-bold leading-tight text-[#3e3326] shadow">{b.name}</span>}
+ <div role="group" aria-label={view==="plan"?"Saved plan view":hasPhoto?"Original garden artwork":"Current illustrated garden layout"}
+   className={`relative aspect-[990/841] w-full overflow-hidden ${view==="garden"?styles.gardenGround:styles.planGround}`}>
+ {liveGarden&&<><div className={styles.stoneEdge} aria-hidden="true"><ArtworkCrop crop="1 165 21 526"/></div>
+   <div className={styles.grassEdge} aria-hidden="true"><ArtworkCrop crop="950 321 33 329"/></div></>}
+ {useOriginalArtwork&&<Image fill sizes="(max-width: 1279px) 90vw, 55vw" src="/Garden%20Artwork.webp"
+   alt="Original overhead garden artwork" className="absolute inset-0 h-full w-full object-fill"
+   onLoad={()=>setPhotoReady(true)} onError={()=>setPhotoReady(false)}/>}
+ {beds.map(b=><button type="button" key={b.id} onClick={()=>setSelected(b.id)} aria-label={`Select ${b.name}`}
+   className={`group absolute overflow-hidden text-center transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-200 ${hasPhoto?styles.hotspot:view==="plan"?styles.planBed:styles.liveBed} ${selected===b.id?styles.selected:""}`}
+   style={{left:`${b.x}%`,top:`${b.y}%`,width:`${b.w}%`,height:`${b.h}%`,
+    borderRadius:liveGarden ? (b.id==="flowers"||b.id==="herbs"?"6px":"8px") : b.id==="flowers"?"55px":b.id==="herbs"?"40px":b.id.includes("bottom")?"32px":"12px",
+    ...(liveGarden && !initialLayout.some(original=>original.id===b.id && original.color===b.color) ? {borderColor:b.color} : {})}}>
+ {liveGarden&&<GardenBedArt bed={b}/>}
+ {view==="plan"&&<div className="absolute inset-0" style={{background:`repeating-linear-gradient(45deg,${b.color},${b.color} 14px,#ffffff22 15px,#ffffff22 16px)`}}/>}
+ {!hasPhoto&&<span className={styles.bedLabel}>{liveGarden && b.emoji && <span aria-hidden="true" className={styles.bedEmoji}>{b.emoji}</span>}{b.name || "Unnamed bed"}</span>}
  </button>)}
- </div><div className="bg-[var(--surface-alt)] px-4 py-3 text-xs text-[var(--muted)]">{view==="garden"?(photoReady?"Photorealistic overhead garden (interactive bed hotspots)":"Illustrated garden preview (interactive bed hotspots)"):"Simplified planning view"} · Approximate placement, not measured to scale</div></div>
+ </div>
+ <div className="bg-[var(--surface-alt)] px-4 py-3 text-xs text-[var(--muted)]">
+   {view==="plan"?"Simplified planning view":hasPhoto?"Original garden artwork":<><strong>Current overhead layout.</strong> Changes to bed names, positions, sizes, and colors update this view as you edit.</>}
+   {" · Approximate placement, not measured to scale"}
+ </div>
+ {view==="garden"&&(changedArtwork||editing)&&<details className={styles.original}>
+   <summary>See original artwork</summary>
+   <p>Reference only. This picture shows the original layout, not your saved edits.</p>
+   <Image src="/Garden%20Artwork.webp" width={990} height={841} alt="Original overhead garden artwork before layout edits" sizes="(max-width: 1279px) 90vw, 55vw"/>
+ </details>}
+ </div>
  <aside className="layout-bed-panel bed-editorial-panel">
  {active ? <>
  <div className="bed-editorial-kicker"><span className="bed-editorial-dot" style={{background:active.color}}/> GARDEN BED <span className="bed-editorial-index">{String(beds.findIndex(b=>b.id===active.id)+1).padStart(2,"0")} / {String(beds.length).padStart(2,"0")}</span></div>

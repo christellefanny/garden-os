@@ -21,7 +21,7 @@ try {
   await tomato.locator('[data-art-stage=seedling] img').waitFor();
   await page.getByRole('button',{name:'August',exact:true}).click();
   await samplePeas.getByText('Open spot',{exact:true}).waitFor();
-  await page.getByText('First harvest expected',{exact:true}).waitFor();
+  await page.getByRole('list',{name:'Plant groups in this bed'}).getByText('First harvest expected',{exact:true}).waitFor();
   await tomato.locator('[data-art-stage=mature]').waitFor();
   const fill=samplePeas.getByRole('button',{name:'+ Fill this gap',exact:true});
   await fill.press('Enter');
@@ -36,7 +36,7 @@ try {
   await page.getByText('Next crop preview · First harvest window',{exact:true}).waitFor();
   await page.getByRole('button',{name:'August',exact:true}).click();
   await slider.press('ArrowLeft');
-  await page.getByText('First blooms expected',{exact:true}).waitFor();
+  await page.getByRole('list',{name:'Plant groups in this bed'}).getByText('First blooms expected',{exact:true}).waitFor();
   assert.equal(await slider.getAttribute('aria-valuetext'),'July');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   if(width===1120&&process.env.REPLAY_SCREENSHOT) {
@@ -60,7 +60,7 @@ try {
  },{garden,space,calendar});
  await page.goto(base+'/?view=my-gardens');
  await page.getByRole('button',{name:/Kitchen Garden.*Explore garden/}).click();
- await page.getByRole('button',{name:'View bed details for Patio Bed',exact:true}).click();
+ await page.getByRole('button',{name:'Patio Bed',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Patio Bed',exact:true});
  await dialog.getByRole('button',{name:'Bed Replay',exact:true}).click();
  await dialog.getByText('Spring frost reference: Apr 21').waitFor();
@@ -127,7 +127,7 @@ try {
   assert.equal(await dialog.getByRole('button',{name:'Bed Replay',exact:true}).getAttribute('aria-pressed'),'true');
   const replay=dialog.getByRole('region',{name:'Bed replay'});
   await replay.getByText('December 2026',{exact:true}).waitFor();
-  await replay.getByText('Overwintering',{exact:true}).waitFor();
+  await replay.getByRole('list',{name:'Plant groups in this bed'}).getByText('Overwintering',{exact:true}).waitFor();
   const screenshot=async filename=>{
    if (width===390 && process.env.REPLAY_WINTER_SCREENSHOTS) {
     await replay.screenshot({path:process.env.REPLAY_WINTER_SCREENSHOTS+'/'+filename,animations:'disabled',style:'nextjs-portal{display:none!important}'});
@@ -137,17 +137,17 @@ try {
   await replay.getByLabel('Replay year').selectOption('2027');
   await replay.getByRole('button',{name:'April',exact:true}).click();
   await replay.getByText('April 2027',{exact:true}).waitFor();
-  await replay.getByText('Overwintered garlic',{exact:true}).waitFor();
+  await replay.getByRole('list',{name:'Plant groups in this bed'}).getByText('Overwintered garlic',{exact:true}).waitFor();
   await screenshot('Bed Replay - April 2027.png');
   await replay.getByRole('button',{name:'July',exact:true}).click();
-  await replay.getByText('First harvest expected',{exact:true}).waitFor();
+  await replay.getByRole('list',{name:'Plant groups in this bed'}).getByText('First harvest expected',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   await replay.getByLabel('Replay year').selectOption('2026');
   await replay.getByRole('button',{name:'June',exact:true}).click();
   await replay.getByText('Planted later that year: Nov 7.',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Close dialog'}).click();
   await entry.evaluate(el=>{if(el!==document.activeElement) throw Error('Focus did not return to Bed Replay');});
-  await page.getByRole('button',{name:'View bed details for Garlic Bed',exact:true}).click();
+  await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
   assert.equal(await dialog.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
   await dialog.getByRole('button',{name:'Close dialog'}).click();
   for(const [index,other] of otherBeds.entries()) {
@@ -169,7 +169,7 @@ try {
    await timeline.getByRole('button',{name:'April',exact:true}).click();
    await timeline.getByText('April 2027',{exact:true}).waitFor();
    if(index===0) {
-    await timeline.getByText('Overwintered garlic',{exact:true}).waitFor();
+    await timeline.getByRole('list',{name:'Plant groups in this bed'}).getByText('Overwintered garlic',{exact:true}).waitFor();
     await timeline.getByRole('heading',{name:'Snap peas',exact:true}).waitFor();
     assert.equal(await timeline.getByRole('heading',{name:'Tomato',exact:true}).count(),0);
    } else if(index===2) {

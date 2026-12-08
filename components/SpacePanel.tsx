@@ -182,8 +182,8 @@ export default function SpacePanel({
     if (saved) form.reset();
   }
   return (
-    <Dialog title={space.name} onClose={onClose} titleContent={
-      <EditableSpaceName name={space.name} updatedAt={space.updated_at} busy={busy} heading="h2" onSave={onRename}/>
+    <Dialog title={space.name} onClose={onClose} wide={panel==="replay"} titleContent={
+      <EditableSpaceName name={space.name} updatedAt={space.updated_at} busy={busy} onSave={onRename}/>
     }>
       <p className="seasonal-muted">
         {space.type} · {spaceSize(space)}
@@ -218,7 +218,7 @@ export default function SpacePanel({
 
       <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>setPanel("replay")}>Bed Replay</button></div>
       {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
-        memory={month=><SeasonMemory bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
+        memory={(month,canvas)=><SeasonMemory canvas={canvas} bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
           context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins} draftGardens={draftGardens} onCreateDraftBed={onCreateDraftBed}/>}/></div>}
       <section hidden={panel!=="plants"} className="space-plants-panel mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
