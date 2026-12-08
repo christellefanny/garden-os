@@ -105,7 +105,7 @@ export function bedReplayAt(plant:ReplayPlant, year:number, month:number, frost?
   if(end && end<=lastDay) { art=window && mid>=window.from ? 'mature' : 'hidden'; return stage('finished','Finishing this month','Open spot after the preview’s finish date.'); }
   if(plant.status==='Finished' && !end) return stage('unknown','Finished · date unknown','Set a preview finish date to place the gap on the timeline.');
   const spring=timelineFrost(year,frost);
-  if (((timing && warmCrops.has(timing.id)) || /\b(?:pepper|okra|tomato)s?\b/i.test(plant.name)) && plant.status==='Planned' && (month===4||month===5) && (spring||window?.from)
+  if (((timing && warmCrops.has(timing.id)) || /\b(?:pepper|okra|tomato)s?\b/i.test(plant.name)) && plant.status==='Planned' && (month===4||month===5) && (spring||(/\b(?:peppers?|okra)\b/i.test(plant.name) && window && window.from>lastDay))
       && (!plant.planted || validDate(plant.planted,year) || validDate(dates?.start,year))) {
     const target=window?.from ?? (spring?dateKey(new Date(+spring+14*86400000)):undefined);
     if (target && mid<target) return stage('cool','Waiting for warm soil',

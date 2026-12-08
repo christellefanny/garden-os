@@ -149,10 +149,12 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
   const next:SeasonPin={id:crypto.randomUUID(),photo:picked.id,date:picked.date,plantId:plants.some(p=>p.id===plantId)?plantId:'',outcome,...position};
   if(await update([...pins,next],'Photo pin saved.')){setSelected(next.id);setGalleryPhoto(undefined);setAll(true);setPhotoId('');}
  }
+ function initialChoice(row:(typeof rows)[number]){return row.tags.includes("Skip next year")?"":row.tags.includes("Shaded out")?"move":row.winner?"keep":"";}
  function createDraft(){
   const used:Record<string,'keep'|'move'>={};
-  for(const {plant,winner} of rows){
-   const current=choices[plant.id]??(winner?'keep':'');
+  for(const row of rows){
+   const {plant}=row;
+   const current=choices[plant.id]??initialChoice(row);
    if(current) used[plant.id]=current;
   }
   const next=carryForward(plants,used,()=>crypto.randomUUID());
@@ -331,7 +333,7 @@ export default function SeasonMemory({bed,year,plants,pins,onPins,month,canvas,c
    <p>Review what thrived and what struggled before carrying plants forward. For next year, choose a different crop family where possible. Photos, old planting dates, and garden logs are not copied.</p>
    <div className={styles.rows}>{rows.map(({plant,tags,caution,winner})=><div key={plant.id} className={styles.row}>
     <div><strong>{label(plant)}</strong><p>{tags.length?tags.join(' · '):'No outcome recorded'}</p>{winner&&cropFamily(plant)&&<p>Thrived here · consider a bed that did not grow the {cropFamily(plant).toLowerCase()} family.</p>}{caution&&<p className={styles.caution}>{tags.includes('Skip next year')?'Marked to skip.':tags.includes('Shaded out')?'Consider a sunnier spot.':'Review timing or try cooler conditions.'}</p>}</div>
-    <label><span className={styles.sr}>Decision for {label(plant)}</span><select value={choices[plant.id]??(winner?'keep':'')} onChange={e=>e.target.value?changeChoice(plant.id,e.target.value):skip(plant.id)}><option value="">Leave out</option><option value="keep">Keep in this bed</option><option value="move">Move</option></select></label>
+    <label><span className={styles.sr}>Decision for {label(plant)}</span><select value={choices[plant.id]??initialChoice({plant,tags,caution,winner})} onChange={e=>e.target.value?changeChoice(plant.id,e.target.value):skip(plant.id)}><option value="">Leave out</option><option value="keep">Keep in this bed</option><option value="move">Move</option></select></label>
    </div>)}</div>
    <button className={styles.primary} type="button" onClick={createDraft}>Build {year+1} draft</button>
    {draft.length>0&&<article className={styles.draft} aria-label={String(year+1)+' draft'}>
