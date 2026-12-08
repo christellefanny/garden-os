@@ -1,4 +1,5 @@
 import { checkCompanionBed, companionGuidance, companionSources, type CompanionPlant, type CompanionRule } from "@/lib/companion-planting";
+import styles from "./CompanionPairCaution.module.css";
 
 function Sources({ sources }: { sources: CompanionRule["sources"] }) {
   return <span className="companion-sources">{sources.map(key => <a key={key} href={companionSources[key].url} target="_blank" rel="noreferrer">{companionSources[key].name}<span className="sr-only"> (opens in a new tab)</span></a>)}</span>;
@@ -30,7 +31,15 @@ export function CompanionBedCheck({ plants, candidate, excludeId, candidateStatu
   const benefits = result.matches.filter(r => r.kind === "benefit");
   return <section className="companion-bed-check" aria-label="Bed companion check" aria-live="polite">
     <h4 className="font-bold">{candidate ? "Before you plant" : "Bed companion check"}</h4>
-    {cautions.map(r => <div key={r.id} className="companion-caution"><strong>Use care: {r.pair}</strong><p>{r.reason}</p><Sources sources={r.sources} /></div>)}
+    {cautions.map(r => <div key={r.id} className={`companion-caution ${styles.caution}`}>
+      <strong className={styles.title}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10.3 4.3a1.9 1.9 0 0 1 3.4 0l7.8 13.4a1.9 1.9 0 0 1-1.7 2.9H4.2a1.9 1.9 0 0 1-1.7-2.9z"/><path d="M12 9v4"/><path d="M12 16.8h.01"/>
+        </svg>
+        <span><span className={styles.label}>Caution</span>{": "}<span className={styles.pair}>{r.pair}</span></span>
+      </strong>
+      <p>{r.reason}</p><Sources sources={r.sources} />
+    </div>)}
     {result.mint && <MintNote />}
     {benefits.map(r => <div key={r.id} className="companion-benefit"><strong>Useful pairing: {r.pair}</strong><p>{r.reason}</p><Sources sources={r.sources} /></div>)}
     {!cautions.length && !result.mint && <p className="seasonal-muted text-sm">No listed conflict found in this limited guide. Check spacing, sunlight, and watering before planting.</p>}
