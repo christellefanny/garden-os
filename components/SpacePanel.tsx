@@ -529,7 +529,7 @@ export default function SpacePanel({
   </>;
   if (!fullPage) return <Dialog title={space.name} onClose={onClose} wide={panel==="replay"} titleContent={title}>{content}</Dialog>;
   return <section className="interior-page" tabIndex={-1} ref={focusPage} aria-label={`Bed Replay for ${space.name}`}>
-    <button type="button" onClick={onClose} className="seasonal-outline mb-3 min-h-11 rounded-lg border px-4 text-sm">← Back to Garden Replay</button>
+    <button type="button" onClick={onClose} className="seasonal-outline mb-3 min-h-11 rounded-lg border px-4 text-sm">← Back to {gardenName || "garden"}</button>
     <InteriorHeader title={space.name} eyebrow={gardenName ? `${gardenName} · Bed Replay` : "Bed Replay"}
       description="Follow this bed through the season, from planting to harvest and photo memories."/>
     {content}
