@@ -232,12 +232,12 @@ async function runScenario(name, mode, handler) {
 }
 async function garden(page) {
   await page.goto(`/?view=my-gardens&garden=${fixtureGarden.id}`);
-  await page.getByRole('button', { name: 'Soil raised bed', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'View bed details for Soil raised bed', exact: true }).waitFor();
 }
 async function openSpace(page, id, add = true) {
   if (await dialog(page).count()) await dialog(page).getByRole('button', { name: 'Close dialog', exact: true }).click();
   const space = fixtureSpaces.find(item => item.id === `soil-${id}`);
-  await page.getByRole('button', { name: space.name, exact: true }).click();
+  await page.getByRole('button', { name: `View bed details for ${space.name}`, exact: true }).click();
   await dialog(page).getByRole('heading', { name: space.name, exact: true }).waitFor();
   if (add) await dialog(page).getByRole('button', { name: '+ Add Plant', exact: true }).click();
 }

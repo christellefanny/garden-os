@@ -33,6 +33,7 @@ import { loadCalendarOptions } from "@/lib/growing-calendar";
 import NewGardenModal from "@/components/NewGardenModal";
 import SpaceEditor, { type SpaceInput } from "@/components/SpaceEditor";
 import SpacePanel from "@/components/SpacePanel";
+import EditableSpaceName from "@/components/EditableSpaceName";
 import {materializeBedDraft,type BedDraft} from "@/lib/bed-draft";
 import PlantPlanner from "@/components/PlantPlanner";
 import GrowingCalendarNavigation from "@/components/GrowingCalendarNavigation";
@@ -450,6 +451,35 @@ export default function GardenWorkspace({
         error instanceof Error ? error.message : "Spaces could not be saved.",
       );
       return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveSpaceName(id:string,name:string,updatedAt:string):Promise<string|null> {
+    const source=storedSpaces.find(space=>space.id===id && space.garden_id===gardenId);
+    if(busy || !source || !loaded)return "This space isn’t available. Reopen it and try again.";
+    if(source.updated_at!==updatedAt)return "This space changed. Reopen the name editor, then try again.";
+    setBusy(true);
+    setNotice("");
+    try {
+      if(userId===GUEST_ID) {
+        const current=readGuest().spaces.find(space=>space.id===source.id && space.garden_id===source.garden_id);
+        if(!current || current.updated_at!==source.updated_at)return "This space changed in another tab. Refresh your garden, then try again.";
+        saveGuestSpaces([{...current,name,updated_at:new Date().toISOString()}]);
+        setSpaces(readGuest().spaces);
+      } else {
+        const {data,error}=await supabase.from("growing_spaces")
+          .update({name,updated_at:new Date().toISOString()})
+          .eq("id",source.id).eq("garden_id",source.garden_id).eq("updated_at",source.updated_at)
+          .select("*").maybeSingle();
+        if(error)return "The name wasn’t saved. Try again.";
+        if(!data)return "This space changed or is no longer available. Refresh your garden, then try again.";
+        setSpaces(current=>current.map(space=>space.id===source.id?data as Space:space));
+      }
+      setNotice("Name saved.");
+      return null;
+    } catch {
+      return "The name wasn’t saved. Check your connection and try again.";
     } finally {
       setBusy(false);
     }
@@ -970,19 +1000,11 @@ export default function GardenWorkspace({
                         <SpacePortrait name={s.name} details={summary.details} vault={vault}/>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                            <h3 className="seasonal-heading break-words text-2xl font-bold">
-                              <button
-                                type="button"
-                                disabled={!!summary.error}
-                                onClick={() => {
-                                  setPlannerCrop(""); setPlantSpacing(undefined);
-                                  setOpenId(s.id);
-                                }}
-                                className="min-h-11 max-w-full rounded-lg text-left break-words hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed"
-                              >
-                                {s.name}
-                              </button>
-                            </h3>
+                            <EditableSpaceName name={s.name} updatedAt={s.updated_at} busy={busy} heading="h3"
+                              onSave={(name,updatedAt)=>saveSpaceName(s.id,name,updatedAt)}/>
+                            {!summary.error && <button type="button" aria-label={`View bed details for ${s.name}`}
+                              className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"
+                              onClick={()=>{setPlannerCrop("");setPlantSpacing(undefined);setOpenId(s.id);}}>View details</button>}
                             {!summary.error && <button
                               type="button"
                               className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"
@@ -1148,6 +1170,7 @@ export default function GardenWorkspace({
               initialCrop={plannerCrop}
               initialPanel={openSpace?.panel}
               onClose={() => setOpenId(null)}
+              onRename={(name,updatedAt)=>saveSpaceName(opened.id,name,updatedAt)}
               onEdit={() => {
                 setOpenId(null);
                 setEditor(opened.id);

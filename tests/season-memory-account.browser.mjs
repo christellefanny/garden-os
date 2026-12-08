@@ -46,7 +46,7 @@ async function open(email){
 }
 async function memory(p,bedName=bed.name){
  await p.goto(base+'/?view=my-gardens&garden='+garden.id);
- await p.getByRole('button',{name:bedName,exact:true}).click();
+ await p.getByRole('button',{name:`View bed details for ${bedName}`,exact:true}).click();
  const d=p.getByRole('dialog',{name:bedName,exact:true});
  await d.getByRole('button',{name:'Bed Replay',exact:true}).click();
  await d.getByRole('button',{name:'August',exact:true}).click();
