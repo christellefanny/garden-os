@@ -145,9 +145,7 @@ try {
   await replay.getByLabel('Replay year').selectOption('2026');
   await replay.getByRole('button',{name:'June',exact:true}).click();
   await replay.getByText('Planted later that year: Nov 7.',{exact:true}).waitFor();
-  await dialog.getByRole('button',{name:/Back to Garden Replay/}).click();
-  const overview=page.getByRole('region',{name:'Garden Replay',exact:true});
-  await overview.getByRole('button',{name:/Back to Kitchen Garden/}).click();
+  await dialog.getByRole('button',{name:/Back to Kitchen Garden/}).click();
   await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
   const details=page.getByRole('dialog',{name:'Garlic Bed',exact:true});
   assert.equal(await details.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
@@ -184,8 +182,7 @@ try {
     await timeline.getByRole('heading',{name:'Zinnia',exact:true}).waitFor();
     assert.equal(await timeline.getByRole('heading',{name:'Basil',exact:true}).count(),0);
    }
-   await current.getByRole('button',{name:/Back to Garden Replay/}).click();
-   await overview.getByRole('button',{name:/Back to Kitchen Garden/}).click();
+   await current.getByRole('button',{name:/Back to Kitchen Garden/}).click();
   }
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-guest-data'))),{gardens:[winterGarden],spaces});
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-calendar-guest'))),calendar);

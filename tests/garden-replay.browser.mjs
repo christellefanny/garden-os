@@ -32,31 +32,15 @@ try{
   },{garden,otherGarden,beds,layout});
 
   await page.goto(origin+'/?view=my-gardens&garden='+garden.id);
-  await page.getByRole('button',{name:'Garden Replay',exact:true}).click();
-  const overview=page.getByRole('region',{name:'Garden Replay',exact:true});
   const nav=page.getByRole('navigation',{name:'Garden Atelier navigation'}).filter({visible:true});
-  const all=overview.getByRole('region',{name:'All beds',exact:true});
   await expect(nav).toBeVisible();
-  await expect(all.getByRole('button')).toHaveCount(4);
-  await expect(all.getByText('Other garden bed')).toHaveCount(0);
-  await overview.getByRole('button',{name:'August',exact:true}).click();
-  await expect(all.getByRole('button',{name:/Garlic Bed/})).toContainText('1 dated opening');
-  if(width===1400){
-   const map=overview.getByRole('region',{name:'Saved layout',exact:true});
-   await expect(map.getByRole('button')).toHaveCount(3);
-   await expect(map.getByText('Future Pepper Bed',{exact:true})).toBeVisible();
-   await expect(map.getByText('Not linked',{exact:true})).toBeVisible();
-   const mapTomato=map.getByRole('button',{name:'Open Tomato Bed from layout'});
-   assert.equal(await mapTomato.evaluate(el=>el.style.left),'10%');
-   if(process.env.GARDEN_REPLAY_PREVIEW) await page.screenshot({path:process.env.GARDEN_REPLAY_PREVIEW,style:'nextjs-portal{display:none!important}'});
-   await mapTomato.click();
-  }else{
-   await all.getByRole('button',{name:'Open Bed Replay for Tomato Bed',exact:true}).tap();
-  }
+  await expect(page.getByRole('button',{name:'Garden Replay',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Bed Replay for Tomato Bed',exact:true}).click();
   const tomatoes=page.getByRole('region',{name:'Bed Replay for Tomato Bed',exact:true});
   await expect(tomatoes.getByRole('heading',{name:'Tomato Bed',exact:true})).toBeVisible();
   await expect(nav).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await tomatoes.getByRole('button',{name:'August',exact:true}).click();
   await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','August');
   await expect(tomatoes.getByRole('list',{name:'Plant groups in this bed'}).getByRole('heading',{name:'Tomato',exact:true})).toBeVisible();
   await expect(tomatoes.getByRole('heading',{name:'Garlic',exact:true})).toHaveCount(0);
@@ -64,16 +48,19 @@ try{
   await tomatoes.getByRole('button',{name:'September',exact:true}).click();
   await page.reload();
   await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','September');
-  await tomatoes.getByRole('button',{name:/Back to Garden Replay/}).click();
-  await expect(overview.getByRole('slider',{name:'Garden replay month'})).toHaveAttribute('aria-valuetext','September');
+  await tomatoes.getByRole('button',{name:/Back to Kitchen Garden/}).click();
+  await expect(page.getByRole('button',{name:'Bed Replay for Garlic Bed',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Garden Replay',exact:true})).toHaveCount(0);
   await page.goBack();
   await expect(tomatoes).toBeVisible();
-  await page.goBack();
-  await expect(overview).toBeVisible();
+  await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','September');
+  await page.goto(origin+'/?view=my-gardens&garden='+garden.id+'&replay=1&month=8');
+  await expect(page.getByRole('button',{name:'Bed Replay for Tomato Bed',exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Garden Replay',exact:true})).toHaveCount(0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-guest-data'))),{gardens:[garden,otherGarden],spaces:beds});
   assert.deepEqual(errors,[]);
   await page.close();
  }
- console.log('Garden Replay overview, saved layout, all beds, month, page navigation/reload/history and account-local records verified at desktop and phone widths.');
+ console.log('Garden Replay hidden; individual Bed Replay and old bookmarks verified on desktop and phone.');
 }finally{await browser.close();}
