@@ -60,7 +60,7 @@ try {
  },{garden,space,calendar});
  await page.goto(base+'/?view=my-gardens');
  await page.getByRole('button',{name:/Kitchen Garden.*Explore garden/}).click();
- await page.getByRole('button',{name:'Patio Bed',exact:true}).click();
+ await page.getByRole('button',{name:'View bed details for Patio Bed',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Patio Bed',exact:true});
  await dialog.getByRole('button',{name:'Bed Replay',exact:true}).click();
  await dialog.getByText('Spring frost reference: Apr 21').waitFor();
@@ -147,7 +147,7 @@ try {
   await replay.getByText('Planted later that year: Nov 7.',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Close dialog'}).click();
   await entry.evaluate(el=>{if(el!==document.activeElement) throw Error('Focus did not return to Bed Replay');});
-  await page.getByRole('button',{name:'Garlic Bed',exact:true}).click();
+  await page.getByRole('button',{name:'View bed details for Garlic Bed',exact:true}).click();
   assert.equal(await dialog.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
   await dialog.getByRole('button',{name:'Close dialog'}).click();
   for(const [index,other] of otherBeds.entries()) {

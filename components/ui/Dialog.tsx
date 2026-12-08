@@ -7,11 +7,13 @@ export default function Dialog({
   onClose,
   children,
   headerActions,
+  titleContent,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   headerActions?: ReactNode;
+  titleContent?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -32,7 +34,8 @@ export default function Dialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby={headingId}
+      aria-labelledby={titleContent ? undefined : headingId}
+      aria-label={titleContent ? title : undefined}
       onPointerDown={event => {
         startedOutside.current = event.target === event.currentTarget && outsideBounds(event, event.currentTarget);
       }}
@@ -48,9 +51,9 @@ export default function Dialog({
       className="seasonal-card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border p-5 text-[var(--foreground)] shadow-xl backdrop:bg-black/50 sm:p-7"
     >
       <div className="mb-5 flex items-start justify-between gap-3">
-        <h2 id={headingId} className="seasonal-heading text-2xl font-black">
+        {titleContent ?? <h2 id={headingId} className="seasonal-heading text-2xl font-black">
           {title}
-        </h2>
+        </h2>}
         <div className="flex items-center gap-2">
         {headerActions}
         <button

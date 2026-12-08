@@ -10,6 +10,7 @@ import type { VaultPlant } from "@/components/PlantVault";
 import { plantChoices, resolvePlantCategory } from "@/lib/plant-picker";
 import { CompanionPlanting, CompanionBedCheck } from "@/components/CompanionPlanting";
 import Dialog from "@/components/ui/Dialog";
+import EditableSpaceName from "@/components/EditableSpaceName";
 import VegetableSoilGuidance from "@/components/VegetableSoilGuidance";
 import { Field } from "@/components/SpaceEditor";
 import {
@@ -37,6 +38,7 @@ export default function SpacePanel({
   initialPanel = "plants",
   onClose,
   onEdit,
+  onRename,
   onSave,
   onSavePins,
   onSaveDates,
@@ -57,6 +59,7 @@ export default function SpacePanel({
   initialPanel?: "plants" | "replay";
   onClose: () => void;
   onEdit: () => void;
+  onRename: (name:string,updatedAt:string)=>Promise<string|null>;
   onSave: (details: SpaceDetails) => Promise<boolean>;
   onSaveDates: (id:string,planted:string,cleared:string)=>Promise<boolean>;
   onSavePins: (pins: SeasonPin[]) => Promise<boolean>;
@@ -179,7 +182,9 @@ export default function SpacePanel({
     if (saved) form.reset();
   }
   return (
-    <Dialog title={space.name} onClose={onClose}>
+    <Dialog title={space.name} onClose={onClose} titleContent={
+      <EditableSpaceName name={space.name} updatedAt={space.updated_at} busy={busy} heading="h2" onSave={onRename}/>
+    }>
       <p className="seasonal-muted">
         {space.type} · {spaceSize(space)}
         {space.sun_exposure ? ` · ${space.sun_exposure}` : ""}
