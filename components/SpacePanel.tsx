@@ -11,6 +11,7 @@ import { plantChoices, resolvePlantCategory } from "@/lib/plant-picker";
 import { CompanionPlanting, CompanionBedCheck } from "@/components/CompanionPlanting";
 import Dialog from "@/components/ui/Dialog";
 import EditableSpaceName from "@/components/EditableSpaceName";
+import InteriorHeader from "@/components/InteriorHeader";
 import VegetableSoilGuidance from "@/components/VegetableSoilGuidance";
 import { Field } from "@/components/SpaceEditor";
 import {
@@ -28,6 +29,7 @@ export default function SpacePanel({
   space,
   vault = [],
   gardenYear,
+  gardenName,
   springFrost,
   fallFrost,
   replayRegion,
@@ -36,6 +38,11 @@ export default function SpacePanel({
   initialSpacing,
   initialCrop,
   initialPanel = "plants",
+  fullPage = false,
+  replayMonth,
+  onReplayMonth,
+  onOpenReplay,
+  focusPage,
   onClose,
   onEdit,
   onRename,
@@ -57,6 +64,11 @@ export default function SpacePanel({
   initialSpacing?: number;
   initialCrop?: string;
   initialPanel?: "plants" | "replay";
+  fullPage?: boolean;
+  replayMonth?: number;
+  onReplayMonth?: (month:number)=>void;
+  onOpenReplay?: ()=>void;
+  focusPage?: (section:HTMLElement|null)=>void;
   onClose: () => void;
   onEdit: () => void;
   onRename: (name:string,updatedAt:string)=>Promise<string|null>;
@@ -181,21 +193,19 @@ export default function SpacePanel({
     );
     if (saved) form.reset();
   }
-  return (
-    <Dialog title={space.name} onClose={onClose} wide={panel==="replay"} titleContent={
-      <EditableSpaceName name={space.name} updatedAt={space.updated_at} busy={busy} onSave={onRename}/>
-    }>
+  const title = <EditableSpaceName name={space.name} updatedAt={space.updated_at} busy={busy} onSave={onRename}/>;
+  const content = <>
       <p className="seasonal-muted">
         {space.type} · {spaceSize(space)}
         {space.sun_exposure ? ` · ${space.sun_exposure}` : ""}
       </p>
-      <p className="mt-2">
+      {(!fullPage || panel!=="replay") && <p className="mt-2">
         {summary.plants} active/planned plants ·{" "}
         {summary.capacity === null
           ? "Set dimensions to estimate capacity"
           : `${summary.capacity}% estimated capacity`}
-      </p>
-      {summary.capacity !== null && <details className="capacity-explanation"><summary>How capacity is estimated</summary><p className="seasonal-muted mt-2 text-sm">
+      </p>}
+      {(!fullPage || panel!=="replay") && summary.capacity !== null && <details className="capacity-explanation"><summary>How capacity is estimated</summary><p className="seasonal-muted mt-2 text-sm">
         {summary.occupied.toFixed(2)} sq ft needed ÷ {summary.area.toFixed(2)} sq ft of bed surface. Each plant uses its saved spacing × spacing; depth does not increase planting room.
         {summary.capacity > 100 && <span className="block font-bold">This plan exceeds the available surface area. Review spacing or move some plants to another space.</span>}
       </p></details>}
@@ -216,8 +226,8 @@ export default function SpacePanel({
         </p>
       )}
 
-      <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>setPanel("replay")}>Bed Replay</button></div>
-      {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
+      <div className="detail-tabs" role="group" aria-label="Growing space views"><button aria-pressed={panel==="plants"} onClick={()=>setPanel("plants")}>Plants</button><button aria-pressed={panel==="log"} onClick={()=>setPanel("log")}>Garden Log</button><button aria-pressed={panel==="replay"} onClick={()=>onOpenReplay ? onOpenReplay() : setPanel("replay")}>Bed Replay</button></div>
+      {(panel==="replay" || editingDates) && <div hidden={panel!=="replay"}><BedReplay key={space.id} bed={space.name} year={year} plants={details.plants} replayMonth={replayMonth} onReplayMonth={onReplayMonth} entries={details.entries} frost={springFrost} fallFrost={fallFrost} region={replayRegion} onEditSavedDates={editSavedDates}
         memory={(month,canvas)=><SeasonMemory canvas={canvas} bed={space.name} year={year} plants={details.plants} pins={pins} month={month} dimensions={space} busy={busy}
           context={{owner:userId,garden:space.garden_id,space:space.id}} onPins={onSavePins} draftGardens={draftGardens} onCreateDraftBed={onCreateDraftBed}/>}/></div>}
       <section hidden={panel!=="plants"} className="space-plants-panel mt-6">
@@ -516,6 +526,12 @@ export default function SpacePanel({
           Archive Space
         </button>
       </details>
-    </Dialog>
-  );
+  </>;
+  if (!fullPage) return <Dialog title={space.name} onClose={onClose} wide={panel==="replay"} titleContent={title}>{content}</Dialog>;
+  return <section className="interior-page" tabIndex={-1} ref={focusPage} aria-label={`Bed Replay for ${space.name}`}>
+    <button type="button" onClick={onClose} className="seasonal-outline mb-3 min-h-11 rounded-lg border px-4 text-sm">← Back to Garden Replay</button>
+    <InteriorHeader title={space.name} eyebrow={gardenName ? `${gardenName} · Bed Replay` : "Bed Replay"}
+      description="Follow this bed through the season, from planting to harvest and photo memories."/>
+    {content}
+  </section>;
 }

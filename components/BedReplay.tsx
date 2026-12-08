@@ -10,11 +10,13 @@ import type {PlantTiming} from '@/lib/harvest-bloom';
 import styles from './BedReplay.module.css';
 const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
-type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
+type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;replayMonth?:number;onReplayMonth?:(month:number)=>void;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
 export default function BedReplay(props:Props) {
   const today=new Date();
   const [selectedYear,setYear]=useState(props.year);
-  const [month,setMonth]=useState(props.sample ? 8 : today.getFullYear()!==props.year ? 6 : today.getMonth()+1);
+  const [localMonth,setLocalMonth]=useState(props.sample ? 8 : today.getFullYear()!==props.year ? 6 : today.getMonth()+1);
+  const month=props.replayMonth ?? localMonth;
+  const setMonth=props.onReplayMonth ?? setLocalMonth;
   const yearPicker=useId();
   const selectRef=useRef<HTMLSelectElement>(null);
   const restoreYearFocus=useRef(false);
