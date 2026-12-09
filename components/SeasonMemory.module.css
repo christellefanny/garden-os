@@ -49,3 +49,11 @@
 .photoSide .noPhotos{padding:.75rem;border:1px dashed #9b957b;border-radius:.4rem;background:#fffbed}
 .memory[data-visual=true] .form{margin-top:.85rem}
 @media(min-width:875px){.story{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1rem}.photoSide{border-top:0;border-left:1px solid #cfc7af;padding-top:0;padding-left:1rem}.photoGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* In Growing Spaces, the card can be narrower than the desktop viewport. */
+@container replay-memory (max-width: 540px) {
+  .story{grid-template-columns:minmax(0,1fr)}
+  .photoSide{border-left:0;padding-left:0}
+  .photoGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row{grid-template-columns:minmax(0,1fr)}
+}

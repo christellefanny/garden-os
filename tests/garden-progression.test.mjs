@@ -63,3 +63,12 @@ test('rotation retains manual choices, fills safe slots and saves choices withou
  assert.equal(JSON.stringify(records),before);
  assert.equal(rotationLabels(rows,{p:{action:'move',target:'o'},t:{action:'move',target:'o'}}).o,'Destination conflict');
 });
+
+test('warmth cues label confirmed or catalog-based target methods without guessing from the crop',()=>{
+ const date={year:2027,month:4},frost='05-15';
+ const cue=(name,extra={})=>mapCue(space('bed','Test',[plant(name,'p',extra)]),2027,date,frost).detail;
+ assert.match(cue('Tomato',{planted:'2027-06-05',plantingMethod:'transplant'}),/^Transplanting target /);
+ assert.match(cue('Okra',{planted:'2027-06-05',plantingMethod:'direct-sow'}),/^Sow target /);
+ assert.match(cue('Tomato',{planted:'2027-06-05'}),/^Planting target /);
+ assert.match(cue('Tomato',{variety:'Amish Paste'}),/^Transplanting target /);
+});

@@ -21,6 +21,7 @@ export type Plant = {
   vaultPlantId?:string;
   category?: string;
   planted: string;
+  plantingMethod?: "transplant" | "direct-sow";
   seasonYear?: number;
   cleared?: string;
   status: "Growing" | "Planned" | "Finished";

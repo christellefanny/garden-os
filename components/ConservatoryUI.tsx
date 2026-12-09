@@ -251,6 +251,7 @@ export function ModernDashboard({
   onBed,
   onVault,
   onEditExample,
+  onSavedLayouts,
   onSignOut,
   firstGardenSteps,
   afterLead,
@@ -271,6 +272,7 @@ export function ModernDashboard({
   onBed: (id: string) => void;
   onVault:(query:string)=>void;
   onEditExample:(templateId:string)=>void;
+  onSavedLayouts?:()=>void;
   onSignOut: () => void;
   firstGardenSteps?: ReactNode;
   afterLead?: ReactNode;
@@ -408,7 +410,7 @@ export function ModernDashboard({
         {showSavedLayout ? <section className="modern-card layout-preview">
           <div className="modern-card-title">
             <h2>My Garden Layout</h2>
-            <button onClick={() => navigate("Garden Layout")}>
+            <button onClick={onSavedLayouts??(()=>navigate("Garden Layout"))}>
               View / Edit Layout →
             </button>
           </div>

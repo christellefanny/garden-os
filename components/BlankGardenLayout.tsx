@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
+import MapBedReplayPanel from "./MapBedReplayPanel";
 import GardenProgression from "@/components/GardenProgression";
 import progressionStyles from "./GardenProgression.module.css";
 import {explicitSpace,mapCue,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progression";
@@ -72,7 +73,7 @@ export default function BlankGardenLayout({
   gardenId,
   spaces,
   onOpenSpace,
-  year,frost,mapDate,onMapDate,onReplay,rotationPanel,draftLabels,startInPreview=false,
+  year,frost,mapDate,onMapDate,onReplay,renderReplay,rotationPanel,draftLabels,startInPreview=false,
   onBack,
   selectedLayoutId,
   onSelectLayout,
@@ -88,7 +89,7 @@ export default function BlankGardenLayout({
   spaces: Space[];
   onOpenSpace: (id: string) => void;
   rotationPanel?:React.ReactNode;draftLabels?:Record<string,string>;startInPreview?:boolean;
-  year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(id:string,origin:ReplayOrigin)=>void;
+  year?:number;frost?:string|null;mapDate?:GardenMonth;onMapDate?:(date:GardenMonth)=>void;onReplay?:(id:string,origin:ReplayOrigin)=>void;renderReplay?:(id:string,origin:ReplayOrigin)=>React.ReactNode;
   onBack: () => void;
   selectedLayoutId: string;
   onSelectLayout: (id:string) => void;
@@ -181,6 +182,9 @@ export default function BlankGardenLayout({
     const linked=explicitSpace(target,gardenSpaces);
     return linked&&layout?.items.filter(i=>explicitSpace(i,gardenSpaces)?.id===linked.id).length===1?linked:undefined;
   };
+  const replayPanelRef=useRef<HTMLElement>(null);
+  function focusReplayPanel(){if(window.matchMedia("(max-width:1100px)").matches)requestAnimationFrame(()=>replayPanelRef.current?.focus());}
+  const replayLinked=item?replaySpace(item):undefined;
   const space = item ? gardenSpaces.find(s=>{if(item.spaceId)return s.id===item.spaceId;try{return JSON.parse(s.notes??"null")?.sourceLayoutId===item.id;}catch{return false;}}) : undefined;
   let plants: ReturnType<typeof readDetails>["plants"] = [],
     plantError = "";
@@ -474,7 +478,7 @@ export default function BlankGardenLayout({
           {!editing&&!draftLabels&&year&&mapDate&&onMapDate&&<GardenProgression year={year} date={mapDate} onDate={onMapDate}/>}
           {!editing&&year&&mapDate&&<div className={progressionStyles.cards} aria-label="Bed stages">{layout.items.filter(target=>target.kind==="Bed"||target.kind==="Container").map(target=>{
             const linked=replaySpace(target),cue=mapCue(linked,year,mapDate,frost);
-            return linked&&onReplay?<button type="button" key={target.id} onClick={()=>onReplay(linked.id,{date:mapDate,layout:layout.id})}><strong>{target.name}</strong><small>{draftLabels?.[linked.id]??(cue.label+(cue.detail?` · ${cue.detail}`:""))}</small></button>:<div key={target.id}><strong>{target.name}</strong><small>{cue.label}</small></div>;
+            return linked&&(onReplay||renderReplay)?<button type="button" key={target.id} onClick={()=>{if(renderReplay){setSelected(target.id);focusReplayPanel();}else onReplay?.(linked.id,{date:mapDate,layout:layout.id});}}><strong>{target.name}</strong><small>{draftLabels?.[linked.id]??(cue.label+(cue.detail?` · ${cue.detail}`:""))}</small></button>:<div key={target.id}><strong>{target.name}</strong><small>{cue.label}</small></div>;
           })}</div>}
           <div className="guided-layout-workspace">
             <div
@@ -517,7 +521,7 @@ export default function BlankGardenLayout({
                   <button
                     type="button"
                     aria-label={!editing&&replaySpace(target)&&onReplay?`Bed Replay for ${target.name}`:`Select ${target.name}`}
-                    onClick={() => {const linked=replaySpace(target);if(!editing&&linked&&mapDate&&onReplay){onReplay(linked.id,{date:mapDate,layout:layout.id});return;}setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);}}
+                    onClick={() => {const linked=replaySpace(target);if(!editing&&linked&&mapDate&&onReplay&&!renderReplay){onReplay(linked.id,{date:mapDate,layout:layout.id});return;}setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);if(!editing&&linked&&renderReplay)focusReplayPanel();}}
                     onFocus={()=>{setSelected(target.id);setSelectedPlant("");setHoveredAction(null);setShowItemActions(true);}}
                     onPointerDown={(event) => start(event, target, "move")}
                     onPointerMove={move}
@@ -600,6 +604,15 @@ export default function BlankGardenLayout({
               </div>}
             </div>
             <div className="guided-layout-controls">
+              {!editing&&item&&<aside ref={replayPanelRef} tabIndex={-1} className="layout-bed-panel bed-editorial-panel">
+                <p className="bed-editorial-kicker">GARDEN BED</p><h3 className="bed-editorial-name">{item.name}</h3>
+                <MapBedReplayPanel key={item.id} replay={!draftLabels&&replayLinked&&mapDate ? renderReplay?.(replayLinked.id,{date:mapDate,layout:layout.id,item:item.id}):null}>
+                  {replayLinked?<>
+                    <p className="bed-editorial-description">Connected · {plants.length} {plants.length===1?"plant record":"plant records"}</p>
+                    <button type="button" className="bed-editorial-primary" disabled={!!plantError} onClick={()=>onOpenSpace(replayLinked.id)}>Manage plants</button>
+                  </>:<p className="bed-editorial-empty">Connect a growing space in the layout editor to see its plants here.</p>}
+                </MapBedReplayPanel>
+              </aside>}
               {editing&&<>          <section className="guided-layout-tool-panel" aria-label="Current step tools">
             {step===0&&<label className="guided-layout-name">Layout name<input key={layout.id} maxLength={100} defaultValue={layout.name} onBlur={event=>{const name=event.target.value.trim();if(name)persist(layouts.map(l=>l.id===layoutId?{...l,name}:l));else event.target.value=layout.name;}}/></label>}
             {step===0&&

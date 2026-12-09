@@ -16,6 +16,9 @@ import {artBed} from "@/lib/illustrated-garden";
 import {explicitSpace,replaySeason,type GardenMonth,type ReplayOrigin} from "@/lib/garden-progression";
 import {nineBedLayout} from "@/lib/garden-layout";
 import { replayFrost } from "@/lib/replay-frost";
+import BedReplay from "@/components/BedReplay";
+import SeasonMemory from "@/components/SeasonMemory";
+import {isSeasonPin,type SeasonPin} from "@/lib/season-memory";
 import SpacePortrait from "@/components/SpacePortrait";
 import LegacySpaces from "@/components/LegacySpaces";
 import { connectGardenPlants } from "@/lib/connected-garden";
@@ -47,6 +50,8 @@ import FlowersPage from "@/components/FlowersPage";
 import { stableLayoutSpaceDrafts } from "@/lib/garden-space-layout";
 import { layoutSpaceDrafts, type Bed } from "@/lib/garden-layout";
 import GardenLayout from "@/components/GardenLayout";
+import {loadCustomLayouts} from "@/components/BlankGardenLayout";
+import {clearGardenLayoutEntry,findSpaceOnLayout,readGardenLayoutEntry} from "@/lib/garden-layout-bridge";
 import {
   readDetails,
   spaceSize,
@@ -147,6 +152,8 @@ export default function GardenWorkspace({
   const [layoutSpace, setLayoutSpace] = useState<string | undefined>();
   const [layoutBed, setLayoutBed] = useState<string | undefined>();
   const [rotationRequest,openRotation]=useState(0);
+  const readLayoutEntry=()=>typeof window==="undefined"?null:readGardenLayoutEntry(new URLSearchParams(window.location.search));
+  const [layoutEntry,setLayoutEntry]=useState(readLayoutEntry);
   const [mapOrigin,setMapOrigin]=useState<ReplayOrigin|null>(null);
   const [mapMonth,setMapMonth]=useState<GardenMonth|null>(()=>{
     if(typeof window==="undefined")return null;
@@ -156,7 +163,7 @@ export default function GardenWorkspace({
   const [replayPage,setReplayPage] = useState<ReplayPage|null>(replayFromUrl);
   const [gardenPageId, setGardenPageId] = useState<string | null>(readGardenPageFromUrl);
   const [selectedGardenId, setGardenId] = useState(initialGardens[0]?.id ?? "");
-  const gardenId = gardenPageId ?? (replayPage?.map&&typeof window!=="undefined"?new URLSearchParams(window.location.search).get("garden"):null) ?? (gardens.some((g) => g.id === selectedGardenId) ? selectedGardenId : (gardens[0]?.id ?? ""));
+  const gardenId = gardenPageId ?? (layoutEntry&&gardens.some(g=>g.id===layoutEntry.garden)?layoutEntry.garden:null) ?? (replayPage?.map&&typeof window!=="undefined"?new URLSearchParams(window.location.search).get("garden"):null) ?? (gardens.some((g) => g.id === selectedGardenId) ? selectedGardenId : (gardens[0]?.id ?? ""));
   const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -193,6 +200,7 @@ export default function GardenWorkspace({
   }
   function navigate(next: Destination) {
     if (guestMode && next === "Plant Vault") next = "Dashboard";
+    setLayoutEntry(null);
     setLayoutTemplate(undefined);
     setLayoutBed(undefined);
     setLayoutSpace(undefined);
@@ -200,6 +208,7 @@ export default function GardenWorkspace({
     const url = new URL(window.location.href);
     url.searchParams.set("view", pageView(next));
     url.searchParams.delete("garden");
+    clearGardenLayoutEntry(url.searchParams);
     clearReplayPage(url.searchParams);
     setReplayPage(null);setMapOrigin(null);setMapMonth(null);openRotation(0);
     setGardenPageId(null);
@@ -220,6 +229,12 @@ export default function GardenWorkspace({
       const next = readPageFromUrl(guestMode);
       setPage(next);
       setGardenPageId(readGardenPageFromUrl());
+      setLayoutEntry(typeof window==="undefined"?null:readGardenLayoutEntry(new URLSearchParams(window.location.search)));
+      setLayoutTemplate(undefined);setLayoutBed(undefined);setLayoutSpace(undefined);
+      setLayoutVisit(n=>n+1);
+      const restoredMonth=new URLSearchParams(window.location.search).get("mapMonth")?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+      setMapMonth(restoredMonth?{year:Number(restoredMonth[1]),month:Number(restoredMonth[2])}:null);
+      setMapOrigin(null);
       setReplayPage(replayFromUrl());
       setEditor(null);
       setAddingFirstPlant(false);
@@ -254,12 +269,27 @@ export default function GardenWorkspace({
   const activeSpaces = gardenSpaces.filter(
     (s) => !summaries.get(s.id)?.details?.archived,
   );
+  const layoutTargets=new Map<string,NonNullable<ReturnType<typeof findSpaceOnLayout>>>();
+  if(typeof window!=="undefined"&&gardenPageId&&gardenId){
+    try{
+      const custom=loadCustomLayouts(`garden-os-custom-layouts-v1-${userId}-${gardenId}`);
+      const originalRaw=localStorage.getItem(`garden-os-layout-2027-${userId}-${gardenId}`);
+      const original={id:"original",items:nineBedLayout(JSON.parse(originalRaw??"null"))};
+      const preferred=localStorage.getItem(`garden-os-layout-selection-${userId}-${gardenId}`)??undefined;
+      for(const space of activeSpaces){
+        const target=findSpaceOnLayout(space.id,gardenId,activeSpaces,[...custom,original],preferred);
+        if(target)layoutTargets.set(space.id,target);
+      }
+    }catch{/* Invalid or unavailable storage never links a bed by guesswork. */}
+  }
   const showSearch = !guestMode || activeSpaces.some(space => Boolean(space.name?.trim() || space.notes?.trim()));
   const search = showSearch && searchInput?.gardenId === gardenId ? searchInput.value : "";
   const archivedSpaces = gardenSpaces.filter(
     (s) => summaries.get(s.id)?.details?.archived,
   );
   const sourceYear=garden?.year??new Date().getFullYear();
+  const [cardReplayDates,setCardReplayDates]=useState<Record<string,GardenMonth>>({});
+  const replayRegion=/\bPlainfield\s*,?\s+(?:IL|Illinois)\b/i.test(garden?.location ?? "") ? "northern-il" : undefined;
   const mapDate=mapMonth&&((mapMonth.year===sourceYear-1&&mapMonth.month>=10)||mapMonth.year===sourceYear)?mapMonth:{year:sourceYear,month:monthForGarden(sourceYear)};
   const mapOpen=page==="Garden Layout"&&Boolean(replayPage?.map);
   const replayYear=replayPage?.year!==undefined&&Math.abs(replayPage.year-sourceYear)<=1?replayPage.year:sourceYear;
@@ -285,6 +315,7 @@ export default function GardenWorkspace({
     if(isMap){
       const from=origin?.layout??replayPage?.layout;
       if(from)url.searchParams.set("layoutFrom",from);
+      if(origin?.item)url.searchParams.set("mapItem",origin.item);
       if(origin)url.searchParams.set("mapMonth",origin.date.year+"-"+String(origin.date.month).padStart(2,"0"));
     }
     if(year!==undefined)url.searchParams.set("replayYear",String(year));
@@ -310,21 +341,25 @@ export default function GardenWorkspace({
     setGardenId(gardenId);
     const url=new URL(window.location.href);
     const from=replayPage?.layout;
-    const match=url.searchParams.get("mapMonth")?.match(/^(\d{4})-(\d{2})$/);
+    const item=url.searchParams.get("mapItem");
+    const month=url.searchParams.get("mapMonth");
+    const match=month?.match(/^(\d{4})-(\d{2})$/);
     if(match)setMapMonth({year:Number(match[1]),month:Number(match[2])});
     clearReplayPage(url.searchParams);
     if(from)url.searchParams.set("layoutFrom",from);
+    if(item)url.searchParams.set("mapItem",item);
+    if(match&&month)url.searchParams.set("mapMonth",month);
     window.history.replaceState(null,"",url);
     setReplayPage(null);setMapOrigin(null);
   }
   function openRotationPlan(){
     if(!garden)return;
     if(mapOpen){closeMapReplay();openRotation(n=>n+1);return;}
-    setLayoutSpace(undefined);setLayoutBed(undefined);setLayoutTemplate(undefined);setLayoutVisit(n=>n+1);
+    setLayoutEntry(null);setLayoutSpace(undefined);setLayoutBed(undefined);setLayoutTemplate(undefined);setLayoutVisit(n=>n+1);
     setGardenId(garden.id);setOpenId(null);setEditor(null);setReplayPage(null);setGardenPageId(null);
     setPage("Garden Layout");setLayoutOpen(true);setVaultOpen(false);setCalendarOpen(false);
     const url=new URL(window.location.href);
-    clearReplayPage(url.searchParams);
+    clearReplayPage(url.searchParams);clearGardenLayoutEntry(url.searchParams);
     url.searchParams.set("view",pageView("Garden Layout"));
     url.searchParams.set("layoutFrom","growing-spaces");
     url.searchParams.set("garden",garden.id);
@@ -332,23 +367,38 @@ export default function GardenWorkspace({
     openRotation(n=>n+1);
     window.scrollTo({top:0,behavior:"auto"});
   }
-  function openReplay(bed:string) {
+  function openReplay(bed:string,date?:GardenMonth) {
     if (!garden) return;
     focusGardenSection.current=true;
     setGardenPageId(garden.id);
     setPage("My Gardens"); setVaultOpen(false); setCalendarOpen(false); setLayoutOpen(false);
     setOpenId(null); setEditor(null); setPlantSpacing(undefined); setPlannerCrop("");
     setGardenForm(null); setSearchInput(null); setNotice("");
-    writeReplay(bed,replayMonth,false);
+    writeReplay(bed,date?.month??replayMonth,false,date?.year);
     window.scrollTo({top:0,behavior:"auto"});
   }
   const editing = activeSpaces.find((s) => s.id === editor);
 
+  function openSavedLayouts(id:string,target?:{layout:string;item:string}){
+    if(!gardens.some(g=>g.id===id))return;
+    const url=new URL(window.location.href);
+    clearReplayPage(url.searchParams);clearGardenLayoutEntry(url.searchParams);
+    url.searchParams.set("view","garden-layout");url.searchParams.set("garden",id);url.searchParams.set("layoutEntry","saved");
+    if(target){url.searchParams.set("layoutTarget",target.layout);url.searchParams.set("layoutItem",target.item);}
+    if(url.href!==window.location.href)window.history.pushState(null,"",url);
+    setLayoutEntry({garden:id,layout:target?.layout,item:target?.item});
+    setLayoutTemplate(undefined);setLayoutBed(undefined);setLayoutSpace(undefined);setLayoutVisit(n=>n+1);
+    setReplayPage(null);setMapOrigin(null);setMapMonth(null);openRotation(0);
+    setGardenPageId(null);setOpenId(null);setEditor(null);setGardenForm(null);setSearchInput(null);
+    setPage("Garden Layout");setLayoutOpen(true);setVaultOpen(false);setCalendarOpen(false);
+    window.scrollTo({top:0,behavior:"auto"});
+  }
   function openGarden(id: string) {
     selectGarden(id);
     const url = new URL(window.location.href);
     url.searchParams.set("view", "my-gardens");
     url.searchParams.set("garden", id);
+    clearGardenLayoutEntry(url.searchParams);setLayoutEntry(null);
     clearReplayPage(url.searchParams);
     setReplayPage(null);
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
@@ -592,6 +642,13 @@ export default function GardenWorkspace({
     }
     return saveSpace(materializeBedDraft(source,draft,title,()=>crypto.randomUUID()),undefined,[],undefined,destination.id);
   }
+  async function saveReplayPins(spaceId:string,seasonPins:SeasonPin[]) {
+    const source=storedSpaces.find(space=>space.id===spaceId);
+    if(!source)return false;
+    const {id:_id,garden_id:_gardenId,updated_at:_updated,...input}=source;
+    void _id; void _gardenId; void _updated;
+    return saveSpace({...input,notes:JSON.stringify({...readDetails(source.notes),seasonPins})},source);
+  }
   async function saveDetails(space: Space, details: SpaceDetails) {
     const {
       id: _id,
@@ -749,6 +806,27 @@ export default function GardenWorkspace({
   }
 
   const growingLocation = usePlantingLocation();
+  const springFrost=replayFrost(userId,growingLocation?.lastSpringFrost);
+  const fallFrost=replayFrost(userId,growingLocation?.firstFallFrost,'fall');
+  function renderMapBedReplay(spaceId:string,origin:ReplayOrigin){
+    const space=activeSpaces.find(space=>space.id===spaceId), summary=summaries.get(spaceId);
+    if(!space||!summary?.details||summary.error)return null;
+    const details=summary.details, season=replaySeason(origin.date.month);
+    return <div className="map-inline-replay" data-growing-season={season} data-season={season}>
+      <BedReplay onCard mapInline crossYear bed={space.name} year={sourceYear} plants={details.plants} entries={details.entries}
+        artwork={origin.art} replayMonth={origin.date.month} replayYear={origin.date.year} onReplayDate={setMapMonth}
+        frost={springFrost} fallFrost={fallFrost} region={replayRegion}
+        memory={(month,canvas)=><SeasonMemory canvas={canvas} bed={space.name} year={sourceYear}
+          plants={details.plants} pins={Array.isArray(details.seasonPins)?details.seasonPins.filter(isSeasonPin):[]}
+          month={month} dimensions={space} busy={busy}
+          context={{owner:userId,garden:space.garden_id,space:space.id}}
+          onPins={pins=>saveReplayPins(space.id,pins)} onRotationPlan={()=>openRotation(n=>n+1)}
+          draftGardens={gardens.filter(g=>g.year===sourceYear+1&&g.id!==space.garden_id)}
+          onCreateDraftBed={(draft,id,name)=>createBedFromDraft(space,draft,id,name)}/>}/>
+      <button type="button" className="seasonal-link min-h-11 text-sm font-semibold underline underline-offset-4"
+        aria-label={`Open full Bed Replay for ${space.name}`} onClick={()=>openMapReplay(space.id,origin)}>Open full Bed Replay</button>
+    </div>;
+  }
   const [locationRequested, setLocationRequested] = useState(false);
   const closeLocationRequest = useCallback(() => setLocationRequested(false), []);
   function openGrowingLocation() {
@@ -838,6 +916,7 @@ export default function GardenWorkspace({
               vault={vault}
               navigate={navigate}
               onGarden={openGarden}
+              onSavedLayouts={garden?()=>openSavedLayouts(garden.id):undefined}
               onNewGarden={startGarden}
               firstGardenSteps={firstGardenSteps}
               afterHero={guestWarning ? guestNotice : null}
@@ -923,13 +1002,16 @@ export default function GardenWorkspace({
               key={`${userId}-${gardenId || "planning"}-${layoutVisit}`}
               userId={userId}
               gardenId={gardenId || "planning"}
-              initialBedId={layoutBed}
+              initialBedId={(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("mapItem"):null)??layoutEntry?.item??layoutBed}
+              savedEntry={Boolean(layoutEntry)}
+              targetLayout={layoutEntry?.layout}
+              onBackToGarden={garden?()=>openGarden(garden.id):undefined}
               initialSpaceId={layoutSpace}
               initialTemplateId={layoutTemplate}
               gardenName={garden?.name ?? "your garden"}
               spaces={activeSpaces}
               year={garden?.year} frost={replayFrost(userId,growingLocation?.lastSpringFrost)}
-              mapDate={mapDate} onMapDate={setMapMonth} onReplay={openMapReplay} rotationRequest={rotationRequest}
+              mapDate={mapDate} onMapDate={setMapMonth} onReplay={openMapReplay} renderReplay={renderMapBedReplay} rotationRequest={rotationRequest}
               reopenLayout={typeof window!=="undefined"?new URLSearchParams(window.location.search).get("layoutFrom")||undefined:undefined}
               onOpenSpace={(spaceId) => {
                 setPlannerCrop(""); setPlantSpacing(undefined);
@@ -986,7 +1068,7 @@ export default function GardenWorkspace({
               >
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{garden?.name || "Create your first garden"}</p><p className="seasonal-muted mt-1 text-xs">A place for your plans, plants, and progress.</p></div>
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" onClick={()=>{navigate("Garden Layout");setLayoutSpace(activeSpaces[0]?.id);}} className="seasonal-outline min-h-11 rounded-xl border px-4">Plan &amp; Design</button>
+                  <button type="button" onClick={()=>garden ? openSavedLayouts(garden.id) : navigate("Garden Layout")} className="seasonal-outline min-h-11 rounded-xl border px-4">View / Edit Layout</button>
                   <button type="button" onClick={()=>navigate("Growing Calendar")} className="seasonal-outline min-h-11 rounded-xl border px-4">Calendar</button>
                   <button type="button" onClick={()=>setPlanner(true)} className="seasonal-outline min-h-11 rounded-xl border px-4">Plant planner</button>
                   {garden && (
@@ -1089,15 +1171,23 @@ export default function GardenWorkspace({
                   </div>
                 )}
                 {activeSpaces.some(space=>!summaries.get(space.id)?.error) && (
-                  <p id="garden-bed-replay-hint" className="seasonal-muted mt-3 mb-3 text-sm">Open Bed Replay to see how each bed changes month by month, including what’s growing and when a spot opens up.</p>
+                  <p id="garden-bed-replay-hint" className="seasonal-muted mt-3 mb-3 text-sm">Use the timeline on each card to see what’s growing and what could grow next.</p>
                 )}
                 <div className="growing-space-grid">
                   {activeSpaces.map((s) => {
                     const summary = summaries.get(s.id)!;
+                    const details=summary.details;
+                    const layoutTarget=layoutTargets.get(s.id);
+                    const remembered=cardReplayDates[s.id];
+                    const date=remembered&&(remembered.year===sourceYear||(remembered.year===sourceYear-1&&remembered.month>=10))
+                      ? remembered : {year:sourceYear,month:monthForGarden(sourceYear)};
+                    const season=replaySeason(date.month);
                     return (
                       <article
                         key={s.id}
                         className="growing-space-card"
+                        data-growing-season={!summary.error?season:undefined}
+                        data-season={!summary.error?season:undefined}
                       >
                         <SpacePortrait name={s.name} details={summary.details} vault={vault}/>
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1115,15 +1205,7 @@ export default function GardenWorkspace({
                                 {s.name}
                               </button>
                             </h3>
-                            {!summary.error && <button
-                              type="button"
-                              className="seasonal-link min-h-11 rounded-lg px-1.5 text-sm font-semibold underline underline-offset-4"
-                              aria-label={`Bed Replay for ${s.name}`}
-                              aria-describedby="garden-bed-replay-hint"
-                              onClick={()=>{
-                                openReplay(s.id);
-                              }}
-                            >Bed Replay</button>}
+                            {layoutTarget&&<button type="button" onClick={()=>openSavedLayouts(s.garden_id,layoutTarget)} aria-label={`Show ${s.name} on layout`} className="seasonal-link min-h-11 text-xs font-semibold underline underline-offset-4">Show on layout</button>}
                           </div>
                           <button type="button" disabled={busy || !!summary.error} onClick={() => { setPlannerCrop(""); setPlantSpacing(12); setOpenId(s.id); }} className="seasonal-button rounded-lg whitespace-nowrap" style={{ minHeight: 30, padding: "5px 10px", fontSize: 12 }} aria-label={`Add plant to ${s.name}`}>+ Add plant</button>
                           {(summary.capacity ?? 0) >= 75 && (
@@ -1198,6 +1280,21 @@ export default function GardenWorkspace({
                             </p>
                           </>
                         )}
+                        {!summary.error&&details&&<div className="space-card-replay">
+                          <BedReplay onCard crossYear bed={s.name} year={sourceYear} plants={details.plants} entries={details.entries}
+                            replayMonth={date.month} replayYear={date.year}
+                            onReplayDate={next=>setCardReplayDates(prev=>({...prev,[s.id]:next}))}
+                            frost={springFrost} fallFrost={fallFrost} region={replayRegion}
+                            memory={(month,canvas)=><SeasonMemory canvas={canvas} bed={s.name} year={sourceYear}
+                              plants={details.plants} pins={Array.isArray(details.seasonPins)?details.seasonPins.filter(isSeasonPin):[]}
+                              month={month} dimensions={s} busy={busy}
+                              context={{owner:userId,garden:s.garden_id,space:s.id}}
+                              onPins={pins=>saveReplayPins(s.id,pins)} onRotationPlan={openRotationPlan}
+                              draftGardens={gardens.filter(g=>g.year===sourceYear+1&&g.id!==s.garden_id)}
+                              onCreateDraftBed={(draft,id,name)=>createBedFromDraft(s,draft,id,name)}/>}/>
+                          <button type="button" className="seasonal-link min-h-11 text-sm font-semibold underline underline-offset-4"
+                            aria-label={`Open full Bed Replay for ${s.name}`} onClick={()=>openReplay(s.id,date)}>Open full Bed Replay</button>
+                        </div>}
                       </article>
                     );
                   })}
@@ -1271,9 +1368,9 @@ export default function GardenWorkspace({
               gardenName={garden?.name ?? ""}
               gardenYear={garden?.year}
               userId={userId}
-              replayRegion={/\bPlainfield\s*,?\s+(?:IL|Illinois)\b/i.test(garden?.location ?? "") ? "northern-il" : undefined}
-              springFrost={replayFrost(userId,growingLocation?.lastSpringFrost)}
-              fallFrost={replayFrost(userId,growingLocation?.firstFallFrost,'fall')}
+              replayRegion={replayRegion}
+              springFrost={springFrost}
+              fallFrost={fallFrost}
               busy={busy}
               initialSpacing={plantSpacing}
               initialCrop={plannerCrop}
@@ -1306,11 +1403,7 @@ export default function GardenWorkspace({
                 const plants=details.plants.map(plant=>plant.id===id ? {...plant,planted,cleared:cleared||undefined} : plant);
                 return saveSpace({...input,notes:JSON.stringify({...details,plants})},source);
               }}
-              onSavePins={(seasonPins) => {
-                const {id:_id,garden_id:_gardenId,updated_at:_updated,...input}=opened;
-                void _id; void _gardenId; void _updated;
-                return saveSpace({...input,notes:JSON.stringify({...readDetails(opened.notes),seasonPins})},opened);
-              }}
+              onSavePins={pins=>saveReplayPins(opened.id,pins)}
             />
           )}
           {planner && (

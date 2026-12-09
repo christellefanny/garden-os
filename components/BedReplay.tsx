@@ -13,7 +13,7 @@ import type {PlantTiming} from '@/lib/harvest-bloom';
 import styles from './BedReplay.module.css';
 const fmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 function day(value:string){return fmt.format(new Date(value+'T00:00:00Z'));}
-type Props={bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;replayMonth?:number; replayYear?:number; crossYear?:boolean; artwork?:IllustratedBed; onReplayDate?:(date:GardenMonth)=>void;onReplayMonth?:(month:number)=>void;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
+type Props={onCard?:boolean;mapInline?:boolean;bed:string;year:number;plants:readonly ReplayPlant[];entries?:readonly Entry[];frost?:string|null;fallFrost?:string|null;region?:ReplayRegion;sample?:boolean;replayMonth?:number; replayYear?:number; crossYear?:boolean; artwork?:IllustratedBed; onReplayDate?:(date:GardenMonth)=>void;onReplayMonth?:(month:number)=>void;onEditSavedDates?:(id:string)=>void;memory?:(month:number,canvas:ReactNode)=>ReactNode};
 export default function BedReplay(props:Props) {
   const today=new Date();
   const [localYear,setYear]=useState(props.year);
@@ -42,13 +42,14 @@ export default function BedReplay(props:Props) {
       </select></label>}/>;
 }
 type YearProps=Props & {month:number;setMonth:(month:number)=>void;otherYear:boolean;controls:ReactNode;dates?:GardenMonth[]};
-function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,onEditSavedDates,memory,month,setMonth,otherYear,controls,artwork,dates,onReplayDate}:YearProps) {
+function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=false,onCard=false,mapInline=false,onEditSavedDates,memory,month,setMonth,otherYear,controls,artwork,dates,onReplayDate}:YearProps) {
   const name=useId(),slider=useId();
   const [sowDates,setSowDates]=useState<Record<string,string>>({});
   const [edits,setEdits]=useState<Record<string,{start?:string;end?:string}>>({});
   const [clearDates,setClearDates]=useState<Record<string,string>>({});
   const [openGap,setOpenGap]=useState<string>();
   const picker=useRef<HTMLDivElement>(null);
+  const [showMemory,setShowMemory]=useState(false);
   useEffect(()=>{ if (openGap) picker.current?.focus(); },[openGap]);
   const [picks,setPicks]=useState<Record<string,{row:PlantTiming;from:string;end:string;first?:string;last?:string;method?:string}>>({});
   function removePick(id:string) {
@@ -83,10 +84,11 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
     {!state.length && <p>No plant groups to show for this year.</p>}
     {state.length>12 && <p>More plant groups in the list below.</p>}
   </div>;
-  return <section className={styles.replay} data-compact={compact} aria-labelledby={name}>
+  return <section className={styles.replay} data-compact={compact} data-card={onCard||undefined}
+    aria-labelledby={onCard?undefined:name} aria-label={onCard?'Bed Replay preview for '+bed:undefined}>
     <header className={styles.head}>
-      <div className={styles.title}><p className={styles.kicker}>SEASON-TO-SEASON MEMORY</p><h3 id={name}>Bed replay</h3>
-        <p>{bed} · {sample ? 'Sample garden' : 'Read-only planning view'}</p>
+      <div className={styles.title}>{!onCard&&<p className={styles.kicker}>SEASON-TO-SEASON MEMORY</p>}<h3 id={name}>Bed replay</h3>
+        {!onCard&&<p>{bed} · {sample ? 'Sample garden' : 'Read-only planning view'}</p>}
       </div>
       {controls}
       <div className={styles.scrub}>
@@ -95,11 +97,12 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
           value={Math.max(0,dates.findIndex(d=>d.year===year&&d.month===month))}
           aria-label="Replay month" aria-valuetext={monthLabel({year,month})} onChange={e=>onReplayDate(dates[Number(e.target.value)])}/>:
         <input id={slider} type="range" min="1" max="12" step="1" value={month} aria-label="Replay month" aria-valuetext={monthName} onChange={e=>setMonth(Number(e.target.value))}/>}
-        <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=>dates&&year===dates[0].year&&i<9?null:<button key={label} type="button" aria-label={label} aria-pressed={month===i+1} onClick={()=>setMonth(i+1)}>{label.slice(0,3)}</button>)}</div>
+        <div className={styles.months} role="group" aria-label="Jump to month">{replayMonths.map((label,i)=>dates&&year===dates[0].year&&i<9?null:<button key={label} type="button" aria-label={onCard?label+' '+year:label} aria-pressed={month===i+1} onClick={()=>setMonth(i+1)}>{label.slice(0,3)}</button>)}</div>
       </div>
     </header>
     {otherYear && <p className={styles.source}>Viewing another year doesn’t change your saved bed. Photo pins and drafts stay in the garden’s original year.</p>}
-    {memory ? memory(month,canvas) : <div className={styles.standaloneCanvas}>{canvas}</div>}
+    {!onCard&&(memory ? memory(month,canvas) : <div className={styles.standaloneCanvas}>{canvas}</div>)}
+    {mapInline&&!showMemory&&<div className={styles.mapCanvas}>{canvas}</div>}
     <h4 className={styles.detailsHeading}>Plant timeline &amp; next crops</h4>
     <p className={styles.caption} role="status">{monthName} view · {gaps ? `${gaps} potential open ${gaps===1?'spot':'spots'}` : 'No dated openings shown'}</p>
     {state.length ? <ul className={styles.bed} aria-label="Plant groups in this bed">
@@ -155,7 +158,7 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
           </details>}
         </li>
       })}
-    </ul>:<p className={styles.empty}>{otherYear ? 'No saved planting dates or crops carrying over into this year.' : <>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</>}</p>}
+    </ul>:<p className={styles.empty}>{otherYear ? 'No saved planting dates or crops carrying over into this year.' : onCard ? 'Add a plant to start this bed’s replay.' : <>No plants in this bed yet. Add a plant in the Plants tab, or <Link href="/season-replay-preview">try the sample replay</Link>.</>}</p>}
     {state.map(({p,result})=>{
       const planning=planningFor(result);
       const gap=((result.label==='Open spot' || result.label==='Finishing this month') && result.end) ||
@@ -181,7 +184,11 @@ function ReplayYear({bed,year,plants,entries=[],frost,fallFrost,region,sample=fa
               </> : <p className={styles.source}>{gap ? 'Set a first fall frost estimate in Calendar or your growing location to see what fits.' : 'Choose an example clearing date to see what fits.'}</p>}
             </div>
     })}
-    <p className={styles.foot}>Plant groups are shown in list order, not at measured positions. Timing is estimated from bed planting dates or sourced frost-based windows. Only a dated finish can show an open spot. Crop picks are previews and don’t save.</p>
+    {onCard&&memory&&<div className={styles.cardMemory}>
+      <button type="button" aria-expanded={showMemory} onClick={()=>setShowMemory(value=>!value)}>{showMemory?'Hide photos & blueprint':'Photos & next year’s blueprint'}</button>
+      {showMemory&&memory(month,canvas)}
+    </div>}
+    <p className={styles.foot}>{onCard ? 'Timing is estimated. Crop previews don’t change your saved bed.' : 'Plant groups are shown in list order, not at measured positions. Timing is estimated from bed planting dates or sourced frost-based windows. Only a dated finish can show an open spot. Crop picks are previews and don’t save.'}</p>
   </section>;
 }
 const examplePlants=[

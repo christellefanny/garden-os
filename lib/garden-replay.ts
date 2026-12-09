@@ -15,7 +15,7 @@ export function readReplayPage(params: URLSearchParams): ReplayPage | null {
 }
 
 export function clearReplayPage(params: URLSearchParams) {
-  for (const key of ["replay", "bed", "month", "replayYear", "layoutFrom", "mapMonth"]) params.delete(key);
+  for (const key of ["replay", "bed", "month", "replayYear", "layoutFrom", "mapMonth", "mapItem"]) params.delete(key);
 }
 
 export function monthForGarden(year: number, today = new Date()) {

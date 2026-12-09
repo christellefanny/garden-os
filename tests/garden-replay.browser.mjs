@@ -18,7 +18,7 @@ const items=allBeds.slice(0,3).map((bed,i)=>({id:'layout-'+i,spaceId:bed.id,kind
 const layout=[{id:'kitchen-plan',name:'Kitchen Garden Plan',items:[...items,{id:'unlinked',kind:'Bed',name:'Future Pepper Bed',x:76,y:64,w:20,h:21}]}];
 const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 try{
- for(const width of [390,1400]){
+ for(const width of [390,1100,1450]){
   const page=await browser.newPage({viewport:{width,height:1000},hasTouch:width===390});
   const errors=[];page.on('pageerror',err=>errors.push(err.message));
   await page.route('**/*',route=>new URL(route.request().url()).origin===origin&&route.request().method()==='GET'?route.continue():route.abort());
@@ -35,32 +35,61 @@ try{
   const nav=page.getByRole('navigation',{name:'Garden Atelier navigation'}).filter({visible:true});
   await expect(nav).toBeVisible();
   await expect(page.getByRole('button',{name:'Garden Replay',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Bed Replay for Tomato Bed',exact:true}).click();
+  const inline=(name)=>page.getByRole('region',{name:'Bed Replay preview for '+name,exact:true});
+  const garlic=inline('Garlic Bed');
+  const tomato=inline('Tomato Bed');
+  await expect(tomato).toBeVisible();
+  await expect(garlic).toBeVisible();
+  await expect(inline('Flower Bed').getByText('Add a plant to start this bed’s replay.')).toBeVisible();
+  const columns=await page.locator('.growing-space-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  assert.equal(columns,width===390?1:width===1100?2:3);
+  const palette=async()=>garlic.evaluate(e=>{const card=e.closest('article');return [card.dataset.growingSeason,getComputedStyle(card).backgroundColor]});
+  const skins=[];
+  await garlic.getByRole('combobox',{name:'Replay year'}).selectOption('2026');
+  await garlic.getByRole('button',{name:'October 2026',exact:true}).click();
+  skins.push(await palette());
+  await expect(garlic.getByRole('slider')).toHaveAttribute('aria-valuetext','October 2026');
+  await garlic.getByRole('slider').press('ArrowRight');
+  await garlic.getByRole('slider').press('ArrowRight');
+  await garlic.getByRole('slider').press('ArrowRight');
+  await expect(garlic.getByRole('slider')).toHaveAttribute('aria-valuetext','January 2027');
+  skins.push(await palette());
+  await garlic.getByRole('button',{name:'April 2027',exact:true}).click();
+  skins.push(await palette());
+  await garlic.getByRole('button',{name:'July 2027',exact:true}).click();
+  skins.push(await palette());
+  assert.deepEqual(skins.map(x=>x[0]),['fall','winter','spring','summer']);
+  assert.equal(new Set(skins.map(x=>x[1])).size,4);
+  await expect(tomato.getByRole('slider')).not.toHaveAttribute('aria-valuetext','July 2027');
+  await garlic.getByRole('button',{name:'Photos & next year’s blueprint'}).click();
+  await expect(garlic.getByRole('button',{name:'Next year’s blueprint',exact:true})).toBeVisible();
+  await garlic.getByRole('button',{name:'Hide photos & blueprint'}).click();
+  await tomato.getByRole('button',{name:'August 2027',exact:true}).click();
+  await page.getByRole('button',{name:'Open full Bed Replay for Tomato Bed',exact:true}).click();
   const tomatoes=page.getByRole('region',{name:'Bed Replay for Tomato Bed',exact:true});
   await expect(tomatoes.getByRole('heading',{name:'Tomato Bed',exact:true})).toBeVisible();
   await expect(nav).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await tomatoes.getByRole('button',{name:'August',exact:true}).click();
   await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','August');
   await expect(tomatoes.getByRole('list',{name:'Plant groups in this bed'}).getByRole('heading',{name:'Tomato',exact:true})).toBeVisible();
   await expect(tomatoes.getByRole('heading',{name:'Garlic',exact:true})).toHaveCount(0);
-  if(width===1400&&process.env.BED_REPLAY_PAGE_PREVIEW) await page.screenshot({path:process.env.BED_REPLAY_PAGE_PREVIEW,style:'nextjs-portal{display:none!important}'});
+  if(width===1450&&process.env.BED_REPLAY_PAGE_PREVIEW) await page.screenshot({path:process.env.BED_REPLAY_PAGE_PREVIEW,style:'nextjs-portal{display:none!important}'});
   await tomatoes.getByRole('button',{name:'September',exact:true}).click();
   await page.reload();
   await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','September');
   await tomatoes.getByRole('button',{name:/Back to Kitchen Garden/}).click();
-  await expect(page.getByRole('button',{name:'Bed Replay for Garlic Bed',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Open full Bed Replay for Garlic Bed',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Garden Replay',exact:true})).toHaveCount(0);
   await page.goBack();
   await expect(tomatoes).toBeVisible();
   await expect(tomatoes.getByRole('slider',{name:'Replay month',exact:true})).toHaveAttribute('aria-valuetext','September');
   await page.goto(origin+'/?view=my-gardens&garden='+garden.id+'&replay=1&month=8');
-  await expect(page.getByRole('button',{name:'Bed Replay for Tomato Bed',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Open full Bed Replay for Tomato Bed',exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Garden Replay',exact:true})).toHaveCount(0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('garden-os-guest-data'))),{gardens:[garden,otherGarden],spaces:beds});
   assert.deepEqual(errors,[]);
   await page.close();
  }
- console.log('Garden Replay hidden; individual Bed Replay and old bookmarks verified on desktop and phone.');
+ console.log('Inline card replay, three responsive columns, four seasonal palettes, full replay, and bookmarks verified.');
 }finally{await browser.close();}

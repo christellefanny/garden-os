@@ -158,12 +158,12 @@
 
 /* Keep the supplied accents for decoration. Use deeper neighboring tones
    when a button needs white lettering or an accent doubles as small text. */
-:root, html[data-season="spring"] { --accent-ink:#4e6741; --accent-ink-hover:#3b5231; --nav-focus:#4e6741; }
-html[data-season="summer"] { --accent-ink:#a1402b; --accent-ink-hover:#863320; --nav-focus:#a1402b; }
-html[data-season="fall"] { --accent-ink:#a0462d; --accent-ink-hover:#80341f; --nav-focus:#f9e0d2; }
-html[data-season="winter"] { --accent-ink:#2b4c3e; --accent-ink-hover:#203a2f; --nav-focus:#e2eaf0; }
+:root, html[data-season="spring"], [data-growing-season="spring"] { --accent-ink:#4e6741; --accent-ink-hover:#3b5231; --nav-focus:#4e6741; }
+html[data-season="summer"], [data-growing-season="summer"] { --accent-ink:#a1402b; --accent-ink-hover:#863320; --nav-focus:#a1402b; }
+html[data-season="fall"], [data-growing-season="fall"] { --accent-ink:#a0462d; --accent-ink-hover:#80341f; --nav-focus:#f9e0d2; }
+html[data-season="winter"], [data-growing-season="winter"] { --accent-ink:#2b4c3e; --accent-ink-hover:#203a2f; --nav-focus:#e2eaf0; }
 
-:root[data-season] {
+:root[data-season], [data-growing-season] {
   --background:var(--bg-canvas); --surface:var(--bg-surface); --surface-alt:var(--bg-surface-subtle);
   --foreground:var(--text-primary); --muted:var(--text-secondary); --border:var(--border-subtle);
   --primary:var(--accent-ink); --primary-dark:var(--accent-ink-hover); --primary-soft:var(--pill-bg);
@@ -211,11 +211,11 @@ html[data-season="winter"] { --accent-ink:#2b4c3e; --accent-ink-hover:#203a2f; -
 
 /* Carry the season into the workspace, while keeping the plants, charts and
    planting status colors true to their own meaning. */
-:root, html[data-season="spring"] {--workspace-wash:#f5eff6;--workspace-card:#f8f2f8;--workspace-mark:#d8e8cb;--workspace-mark-ink:#354b2c;}
-html[data-season="summer"] {--workspace-wash:#fbebdf;--workspace-card:#fff0e6;--workspace-mark:#f9d9cc;--workspace-mark-ink:#743620;}
-html[data-season="fall"] {--workspace-wash:#f2e5d3;--workspace-card:#fbf0e1;--workspace-mark:#f4e0bc;--workspace-mark-ink:#6e431f;}
-html[data-season="winter"] {--workspace-wash:#e9eff1;--workspace-card:#f0f5f5;--workspace-mark:#e0ece5;--workspace-mark-ink:#284637;}
-:root[data-season] {--workspace-border:color-mix(in srgb,var(--accent-secondary) 20%,var(--border-subtle));}
+:root, html[data-season="spring"], [data-growing-season="spring"] {--workspace-wash:#f5eff6;--workspace-card:#f8f2f8;--workspace-mark:#d8e8cb;--workspace-mark-ink:#354b2c;}
+html[data-season="summer"], [data-growing-season="summer"] {--workspace-wash:#fbebdf;--workspace-card:#fff0e6;--workspace-mark:#f9d9cc;--workspace-mark-ink:#743620;}
+html[data-season="fall"], [data-growing-season="fall"] {--workspace-wash:#f2e5d3;--workspace-card:#fbf0e1;--workspace-mark:#f4e0bc;--workspace-mark-ink:#6e431f;}
+html[data-season="winter"], [data-growing-season="winter"] {--workspace-wash:#e9eff1;--workspace-card:#f0f5f5;--workspace-mark:#e0ece5;--workspace-mark-ink:#284637;}
+:root[data-season], [data-growing-season] {--workspace-border:color-mix(in srgb,var(--accent-secondary) 20%,var(--border-subtle));}
 .conservatory-content {
   min-height:100vh;background-color:var(--workspace-wash);
   background-image:linear-gradient(180deg,transparent 0,var(--bg-canvas) 43rem);
