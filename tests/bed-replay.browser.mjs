@@ -116,8 +116,9 @@ try {
   const entry=page.getByRole('button',{name:'Open full Bed Replay for Garlic Bed',exact:true});
   await entry.waitFor();
   const hint=page.locator('#garden-bed-replay-hint');
-  assert.match(await hint.innerText(),/month by month/);
-  assert.equal(await entry.getAttribute('aria-describedby'),await hint.getAttribute('id'));
+  assert.match(await hint.innerText(),/timeline on each card/);
+  const inline=page.getByRole('region',{name:'Bed Replay preview for Garlic Bed',exact:true});
+  await inline.getByRole('slider',{name:'Replay month'}).waitFor();
   if(width===390 && process.env.REPLAY_ENTRY_SCREENSHOT) {
    const card=page.locator('.growing-space-card').filter({has:entry});
    await card.screenshot({path:process.env.REPLAY_ENTRY_SCREENSHOT,animations:'disabled',style:'nextjs-portal{display:none!important}'});
