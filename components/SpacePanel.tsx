@@ -133,6 +133,7 @@ export default function SpacePanel({
       return;
     }
     const variety = String(f.get("variety") || "").trim();
+    const plantingMethod=f.get("plantingMethod");
     const plant: Plant = {
       id: editedPlant?.id ?? crypto.randomUUID(),
       name,
@@ -142,6 +143,7 @@ export default function SpacePanel({
       quantity,
       spacing,
       planted: String(f.get("planted") || ""),
+      ...(plantingMethod==="transplant"||plantingMethod==="direct-sow"?{plantingMethod}:{}),
       ...(f.get("seasonYear")==="on" ? {seasonYear:year} : {}),
       ...(f.get("cleared") ? {cleared:String(f.get("cleared"))} : {}),
       status: String(f.get("status")) as Plant["status"],
@@ -425,6 +427,11 @@ export default function SpacePanel({
                 </label>
               </div>
               {(/\bgarlic\b/i.test(plantName)||/\bmusic\b/i.test(plantName))&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" name="seasonYear" defaultChecked={editedPlant?.seasonYear===year}/> Prior fall garlic belongs to the {year} season</label>}
+              <label className="block text-sm font-semibold">Planting method (optional)
+                <select key={editedPlant?.id??"new"} name="plantingMethod" defaultValue={editedPlant?.plantingMethod??""} className="seasonal-input mt-1 w-full rounded-xl border p-3">
+                  <option value="">Not specified</option><option value="transplant">Transplant</option><option value="direct-sow">Direct sow</option>
+                </select>
+              </label>
               <Field name="cleared" label="Date this spot was cleared (optional)" value={editedPlant?.cleared ?? ""} type="date" />
               <CompanionBedCheck plants={details.plants} candidate={plantName} excludeId={editedPlant?.id} candidateStatus={plantStatus} />
               {plantName.trim() && <details><summary className="seasonal-link cursor-pointer text-sm">See companion guide for {plantName}</summary><CompanionPlanting name={plantName} /></details>}

@@ -113,7 +113,7 @@ try {
   },{winterGarden,spaces,calendar});
   await page.goto(base+'/?view=my-gardens');
   await page.getByRole('button',{name:/Kitchen Garden.*Explore garden/}).click();
-  const entry=page.getByRole('button',{name:'Bed Replay for Garlic Bed',exact:true});
+  const entry=page.getByRole('button',{name:'Open full Bed Replay for Garlic Bed',exact:true});
   await entry.waitFor();
   const hint=page.locator('#garden-bed-replay-hint');
   assert.match(await hint.innerText(),/month by month/);
@@ -151,7 +151,7 @@ try {
   assert.equal(await details.getByRole('button',{name:'Plants',exact:true}).getAttribute('aria-pressed'),'true');
   await details.getByRole('button',{name:'Close dialog'}).click();
   for(const [index,other] of otherBeds.entries()) {
-   await page.getByRole('button',{name:'Bed Replay for '+other.name,exact:true}).click();
+   await page.getByRole('button',{name:'Open full Bed Replay for '+other.name,exact:true}).click();
    const current=page.getByRole('region',{name:'Bed Replay for '+other.name,exact:true});
    const timeline=current.getByRole('region',{name:'Bed replay'});
    const months=timeline.getByRole('group',{name:'Jump to month'}).getByRole('button');
